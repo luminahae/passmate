@@ -833,7 +833,8 @@
     var Lk = locks();
     var box = codeBoxOn();
     if (box) h += '<section class="card stack"><h2 class="h2">🔑 관리자 코드</h2><p class="small muted">' + (Lk.admin ? "관리자 인증됨 · 벼락치기를 비롯한 모든 기능이 열려 있어요." : "관리자 코드를 넣으면 벼락치기를 비롯한 모든 기능이 열려요.") + "</p>" +
-      (adminUnlocked() ? "" : '<div class="row"><div class="field grow"><input id="admin-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="관리자 코드" aria-label="관리자 코드"></div><button class="btn primary" data-act="admin-unlock">인증</button></div>') +
+      (adminUnlocked() ? "" : '<div class="row"><div class="field grow"><input id="admin-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="관리자 코드" aria-label="관리자 코드"></div><button class="btn primary" data-act="admin-unlock">인증</button></div><p class="small" id="admin-msg" role="status" hidden></p>') +
+      (Lk.admin && ST.mode === "firebase" && !ST.user.verified ? '<p class="small notice">회원 관리는 ' + esc(C.codes.adminEmail) + ' 이메일 인증을 마쳐야 쓸 수 있어요. <button type="button" class="btn sm" data-act="send-verify">인증 메일 보내기</button></p>' : "") +
       (adminUnlocked() ? '<div class="admin-sw"><div class="grow"><b>관리자 모드</b><p class="small muted">' + (M.adminOff ? "꺼져 있어요. 일반 회원과 똑같은 화면·제한으로 보여요." : "켜져 있어요. 모든 제한이 풀리고 회원 관리를 쓸 수 있어요.") + '</p></div><button class="switch' + (M.adminOff ? "" : " on") + '" data-act="admin-toggle" role="switch" aria-checked="' + !M.adminOff + '" aria-label="관리자 모드"><i></i></button></div>' : "") + "</section>";
     if (!isGuest()) h += '<section class="card stack"><h2 class="h2">🍀 클로버 선물 코드</h2><p class="small muted">받은 선물 코드를 넣으면 클로버 이파리를 받아요.' +
       (Lk.admin ? "" : " " + (Lk.cramDeny ? "관리자가 이 계정의 벼락치기 사용을 막아 두었어요." : Lk.cramAllow || !Lk.cram ? "벼락치기가 열려 있어요." : box ? "벼락치기는 위 관리자 코드로 열 수 있어요." : "벼락치기는 관리자가 열어 주면 쓸 수 있어요.")) + "</p>" +
@@ -1670,7 +1671,7 @@
     if (!u || u.guest) return false;
     if (ST.mode === "local") return true; // 온라인 저장소 없이 이 기기에서만 쓸 때: 관리자 코드만 맞으면 됨
     if (ST.mode === "cloud") return !!u.owner; // 앱 링크: 앱 주인 계정만
-    return !!(u.email && u.email.toLowerCase() === e && u.verified); // GitHub(Firebase): 관리자 이메일 + 인증 완료
+    return !!(u.email && u.email.toLowerCase() === e); // GitHub(Firebase): 관리자 이메일로 로그인 (회원 관리는 서버 규칙상 이메일 인증까지 해야 돼요)
   }
   function unlockState() {
     if (isGuest()) { try { return JSON.parse(sessionStorage.getItem("pm2.guestUnlock") || "{}"); } catch (e) { return ui.guestUnlock || {}; } }
@@ -1696,6 +1697,7 @@
     code = String(code || "").normalize("NFC");
     var h = ST.codeHash(code), old = giftOnly ? "" : oldCodeKind(code);
     if (giftOnly) return giftCode(h);
+    if (h === C.codes.adminAlt) h = C.codes.admin;
     if (old === "admin") h = C.codes.admin; else if (old === "cram" && h !== C.codes.admin) h = C.codes.cram;
     if (h === C.codes.admin && !codeBoxOn()) return { ok: false, msg: "코드가 맞지 않아요" }; // 코드 칸이 없는 계정엔 관리자 코드를 알려 주지 않음
     if (h === C.codes.admin) {
@@ -1705,8 +1707,7 @@
         if (ST.mode === "local") { if (u.guest) return { ok: false, msg: "관리자 코드가 맞아요. 다만 게스트는 관리자 인증을 할 수 없어요 — 회원으로 로그인한 뒤 다시 넣어 주세요" }; setUnlock("admin"); return { ok: true, msg: "관리자 인증 완료! (이 기기 전용 계정) 모든 제한이 풀렸어요" }; }
         if (u.guest) return { ok: false, msg: "관리자 코드가 맞아요. 다만 게스트는 관리자 인증을 할 수 없어요 — 관리자 계정(" + e + ")으로 로그인한 뒤 다시 넣어 주세요" };
         if (!u.email || u.email.toLowerCase() !== e) return { ok: false, msg: "관리자 코드가 맞아요. 다만 지금 로그인한 계정(" + (u.email || "아이디 계정") + ")은 관리자 계정이 아니에요 — " + e + " 으로 로그인한 뒤 다시 넣어 주세요" };
-        if (!u.verified) return { ok: false, verify: true, msg: "관리자 코드가 맞아요. 다만 " + e + " 의 이메일 인증이 아직 안 됐어요 — 아래 [인증 메일 보내기]를 누르고, 메일의 링크를 누른 뒤 다시 넣어 주세요" };
-        setUnlock("admin"); return { ok: true, msg: "관리자 인증 완료! 모든 제한이 풀렸어요" };
+        setUnlock("admin"); return { ok: true, msg: "관리자 인증 완료! 모든 제한이 풀렸어요" + (u.verified ? "" : " (회원 관리는 이메일 인증을 마쳐야 써요)") };
       });
     }
     if (h === C.codes.cram) {
@@ -1873,7 +1874,7 @@
     "guest": function () { ST.loginGuest(); ui.pendingProfile = { name: "게스트", intro: "" }; afterLogin(); toast("게스트로 둘러봐요. 기록은 이 기기에만 잠시 저장돼요"); },
     "join": function () { closeModal(); joinFromGuest(); },
     "code-unlock": function () { var i = $("#unlock-code"); if (!i || !i.value.trim()) return; Promise.resolve(unlockCode(i.value, true)).then(function (r) { toast(r.msg); if (r.ok) render(); }); },
-    "admin-unlock": function () { var i = $("#admin-code"); if (!i || !i.value.trim()) return; Promise.resolve(unlockCode(i.value)).then(function (r) { if (r.ok && r.wish) r = { ok: false, msg: "관리자 코드가 아니에요" }; toast(r.msg); if (r.ok) render(); else if (r.verify) ST.sendVerify().then(function (x) { if (x.ok) toast("인증 메일을 보냈어요. 메일의 링크를 누른 뒤 코드를 다시 넣어 주세요"); }); }); },
+    "admin-unlock": function () { var i = $("#admin-code"); if (!i || !i.value.trim()) return; Promise.resolve(unlockCode(i.value)).then(function (r) { if (r.ok && r.wish) r = { ok: false, msg: "관리자 코드가 아니에요" }; toast(r.msg); if (r.ok) { render(); return; } var m = $("#admin-msg"); if (m) { m.textContent = r.msg; m.hidden = false; } }); }, // 결과를 칸 아래에도 남겨 둬요 (알림은 금방 사라져서)
     "send-verify": function () { ST.sendVerify().then(function (r) { toast(r.ok ? "인증 메일을 보냈어요. 메일의 링크를 누른 뒤 다시 로그인해 주세요" : r.msg); }); },
     "eng": function (b) { if (blocked()) { toast("관리자가 이용을 제한한 계정이에요"); return; } openStudy(b.dataset.id, b.dataset.tab, b.dataset.sview); },
     "eng-import": function (b) { var v = legacyData(b.dataset.id); if (!v) return; setEngStore(b.dataset.id, v); render(); toast("예전 기록을 가져왔어요"); },

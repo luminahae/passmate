@@ -7,8 +7,9 @@ window.PM_CATALOG = {
   /* 잠금 코드 — 코드 글자 대신 바꾼 값(해시)만 적어 둬요. 코드를 바꾸려면 HAE에게 새 값을 받아 바꾸기.
      admin: 관리자 코드 (모든 제한 해제, adminEmail 계정으로 로그인 + 이메일 인증된 경우에만)
      cram:  벼락치기 열기 코드 — 관리자 코드와 같은 값 (코드 하나로 관리자·벼락치기 둘 다)
+     adminAlt: 관리자 코드를 이메일 전체로 넣어도 통하게
      코드 칸은 코드가 통하는 계정(adminEmail)에만 보여요. 다른 회원의 벼락치기는 회원 관리에서 [허용]으로 열어 주기 */
-  codes: { admin: "q2vguzm7ks", cram: "q2vguzm7ks", adminEmail: "lumina.hae@gmail.com" },
+  codes: { admin: "q2vguzm7ks", adminAlt: "248r6bupcgf", cram: "q2vguzm7ks", adminEmail: "lumina.hae@gmail.com" },
   sites: {
     qnet: { name: "큐넷", url: "https://www.q-net.or.kr" },
     korcham: { name: "대한상공회의소 자격평가사업단", url: "https://license.korcham.net" },
