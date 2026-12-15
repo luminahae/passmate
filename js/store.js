@@ -316,6 +316,7 @@
   S.setGift = function (h, v) { return mdoc("gifts", h).set(v); };
   S.delGift = function (h) { return mdoc("gifts", h).delete(); };
   S.removeMember = function (uid) { return mdoc("members", uid).delete(); };
+  S.memberGet = function (uid) { return mdoc("members", uid).get().then(function (d) { return d.exists ? (d.data() || {}) : null; }).catch(function () { return null; }); }; // 관리자만 읽을 수 있어요
 
   /* ----- 패스메이트 게시판: board/<글 id>, board/<글 id>/comments/<댓글 id> ----- */
   function col(path) { return S.mode === "firebase" ? S._fs.collection(path) : S._db.collection(path); }
@@ -324,18 +325,36 @@
   S.boardOn = function () { return S.membersOn(); };
   S.boardList = function (n) { return col("board").orderBy("at", "desc").limit(n || 60).get().then(function (r) { return (r.docs || []).map(function (d) { var v = d.data() || {}; v.id = d.id; return v; }); }); };
   S.boardGet = function (id) { return dref("board/" + id).get().then(function (d) { if (!d.exists) return null; var v = d.data() || {}; v.id = id; return v; }); };
-  S.boardAdd = function (v) { var id = S.newId(); v.uid = S._uid; v.at = Date.now(); v.cn = 0; return dref("board/" + id).set(v).then(function () { return id; }); };
+  /* 익명 글·댓글: 글에는 작성자 id를 적지 않고, 주인 표시는 .../own/<내 id> 에 따로 둬요 (본인과 관리자만 볼 수 있음) */
+  function anonWrite(path, v) { // 글(댓글)과 주인 표시를 한 번에 저장
+    var own = { uid: S._uid, at: v.at };
+    if (S.mode === "firebase") { var b = S._fs.batch(); b.set(S._fs.doc(path), v); b.set(S._fs.doc(path + "/own/" + S._uid), own); return b.commit(); }
+    return dref(path + "/own/" + S._uid).set(own).then(function () { return dref(path).set(v); });
+  }
+  S.boardAdd = function (v, anon) {
+    var id = S.newId(); v.at = Date.now(); v.cn = 0;
+    if (anon) { delete v.uid; v.anon = true; return anonWrite("board/" + id, v).then(function () { return id; }); }
+    v.uid = S._uid; return dref("board/" + id).set(v).then(function () { return id; });
+  };
+  S.ownIs = function (path) { return dref(path + "/own/" + S._uid).get().then(function (d) { return !!d.exists; }).catch(function () { return false; }); }; // 내가 쓴 익명 글·댓글인지
+  S.ownWho = function (path) { return col(path + "/own").get().then(function (r) { var d = (r.docs || [])[0]; return d ? d.id : ""; }); }; // 관리자: 익명 글을 누가 썼는지
+  function wipeOwn(path) { return col(path + "/own").get().then(function (r) { return Promise.all((r.docs || []).map(function (d) { return dref(path + "/own/" + d.id).delete().catch(function () {}); })); }, function () { return dref(path + "/own/" + S._uid).delete().catch(function () {}); }); }
   S.boardPatch = function (id, v) { return dref("board/" + id).update(v); };
   S.boardDel = function (id) { // 사진도 함께 지워요
     var wipeSub = function (sub) { return col("board/" + id + "/" + sub).get().then(function (r) { return Promise.all((r.docs || []).map(function (d) { return dref("board/" + id + "/" + sub + "/" + d.id).delete().catch(function () {}); })); }, function () {}); };
-    return wipeSub("imgs").then(function () { return wipeSub("comments"); }).then(function () { return dref("board/" + id).delete(); });
+    var wipeCmts = function () { return col("board/" + id + "/comments").get().then(function (r) { return Promise.all((r.docs || []).map(function (d) { var cp = "board/" + id + "/comments/" + d.id; return dref(cp).delete().catch(function () {}).then(function () { return wipeOwn(cp); }); })); }, function () {}); };
+    return wipeSub("imgs").then(wipeCmts).then(function () { return dref("board/" + id).delete(); }).then(function () { return wipeOwn("board/" + id); });
   };
   /* 게시판 사진: board/<글 id>/imgs/<번호> = { uid, d(사진 데이터), w, h } — 한 장씩 따로 저장해요 */
-  S.boardImgAdd = function (pid, i, v) { v.uid = S._uid; v.at = Date.now(); return dref("board/" + pid + "/imgs/" + i).set(v); };
+  S.boardImgAdd = function (pid, i, v, anon) { if (anon) delete v.uid; else v.uid = S._uid; v.at = Date.now(); return dref("board/" + pid + "/imgs/" + i).set(v); };
   S.boardImgs = function (pid) { return col("board/" + pid + "/imgs").get().then(function (r) { return (r.docs || []).map(function (d) { var v = d.data() || {}; v.id = d.id; return v; }).sort(function (a, b) { return +a.id - +b.id; }); }); };
   S.commentList = function (pid) { return col("board/" + pid + "/comments").orderBy("at", "asc").limit(200).get().then(function (r) { return (r.docs || []).map(function (d) { var v = d.data() || {}; v.id = d.id; return v; }); }); };
-  S.commentAdd = function (pid, v) { var id = S.newId(); v.uid = S._uid; v.at = Date.now(); return dref("board/" + pid + "/comments/" + id).set(v).then(function () { return id; }); };
-  S.commentDel = function (pid, cid) { return dref("board/" + pid + "/comments/" + cid).delete(); };
+  S.commentAdd = function (pid, v, anon) {
+    var id = S.newId(), path = "board/" + pid + "/comments/" + id; v.at = Date.now();
+    if (anon) { delete v.uid; v.anon = true; return anonWrite(path, v).then(function () { return id; }); }
+    v.uid = S._uid; return dref(path).set(v).then(function () { return id; });
+  };
+  S.commentDel = function (pid, cid) { var cp = "board/" + pid + "/comments/" + cid; return dref(cp).delete().then(function () { return wipeOwn(cp); }); };
 
   /* 자격증 인증 사진: certimg/<회원 id>/c/<자격증 id> — 본인과 관리자만 볼 수 있고, 승인·반려하면 지워요 */
   S.certImgSet = function (cid, v) { v.uid = S._uid; v.at = Date.now(); return dref("certimg/" + S._uid + "/c/" + cid).set(v); };

@@ -318,7 +318,7 @@
     var opts = C.certs.concat(Object.keys(M.hidden || {}).map(function (k) { return M.hidden[k].def; }).filter(Boolean)).concat(M.certs.filter(function (e) { return e.def; }).map(function (e) { return e.def; }));
     h += '<div class="grid cols" style="--cols:' + colsFor(opts.length) + '">' + opts.map(function (c) {
       var on = ui.onboard.indexOf(c.id) > -1, p = c.pack ? P[c.pack] : null;
-      var what = c.pack === "comp1" ? "기출 2,322문제 · 요약 151주제" : c.pack === "arch" ? "기출 3,900문제 · 요약 44주제" : c.pack === "khist" ? "77회 기출 + 시대별 문제 · 시대별 정리" : c.pack === "adsp" ? "기출 6회 + 실전 2회 + 예상 5회 · 요약 31주제" : "문제는 직접 추가 (붙여넣기 지원)";
+      var what = c.pack === "comp1" ? "기출·모의 2,341문제 · 요약 156주제" : c.pack === "comp2" ? "1급 1·2과목 1,506문제로 2급 연습 · 40문제 40분" : c.pack === "arch" ? "기출 3,900문제 · 요약 44주제" : c.pack === "khist" ? "77회 기출 + 시대별 문제 · 시대별 정리" : c.pack === "adsp" ? "기출 6회 + 실전 2회 + 예상 5회 · 요약 31주제" : "문제는 직접 추가 (붙여넣기 지원)";
       return '<button class="card pick-card' + (on ? " on" : "") + '" data-act="onb-toggle" data-id="' + c.id + '" aria-pressed="' + on + '"><span class="row">' + '<span class="dot" style="background:' + c.color + '"></span><b>' + esc(c.name) + '</b><span class="spacer"></span><span class="tick" aria-hidden="true"></span></span>' +
         '<span class="small muted">' + esc(c.org) + "</span><span class=\"small\">" + what + "</span>" +
         '<span class="pick-diff">' + diffMeter(c.diff, true) + (c.diff && c.diff.rates.length ? '<span class="small muted num">' + c.diff.rates.map(function (r) { return r[0].replace(/ \(.*\)/, "") + " " + r[1]; }).join(" · ") + "</span>" : c.diff ? '<span class="small muted">합격률은 큐넷에서 확인</span>' : "") + "</span></button>";
@@ -577,7 +577,7 @@
     }
     return h;
   }
-  function mediaReady(q, m) { if (q.pack === "arch") return !!m.figs; if (q.pack === "comp1") return (!q.img || !!m.img) && (!q.eimg || !!m.eimg); return true; }
+  function mediaReady(q, m) { if (q.pack === "arch") return !!m.figs; if (q.pack === "comp1" || q.pack === "comp2") return (!q.img || !!m.img) && (!q.eimg || !!m.eimg); return true; }
   function explainBox(q, pick, s) {
     var ok = pick === q.a, p = P[q.pack], m = p && p.needsMedia(q) ? p.media(q) : {};
     var h = '<div class="explain"><b class="' + (ok ? "ok" : "no") + '">' + (pick == null ? "안 푼 문제 · 정답은 " + CIRCLE[q.a] + "번" : ok ? "정답이에요" : "오답 · 정답은 " + CIRCLE[q.a] + "번") + "</b>" +
@@ -831,10 +831,13 @@
   function myAcctHTML() {
     var h = '';
     var Lk = locks();
-    h += '<section class="card stack"><h2 class="h2">코드 입력</h2><p class="small muted">관리자 코드 · 벼락치기 코드 · 클로버 선물 코드를 여기에 넣어요. ' +
-      (Lk.admin ? "관리자 인증됨 · 모든 기능이 열려 있어요." : (Lk.guest ? "게스트는 요약본·벼락치기를 쓸 수 없어요. 관리자 코드만 받을 수 있어요." : (Lk.cramDeny ? "관리자가 이 계정의 벼락치기 사용을 막아 두었어요." : Lk.cramAllow ? "관리자가 이 계정의 벼락치기를 열어 두었어요." : "벼락치기 코드나 관리자 코드를 넣으면 잠긴 기능이 열려요. " + (Lk.cram ? "지금 벼락치기는 잠겨 있어요." : "지금 벼락치기는 열려 있어요.")))) + "</p>" +
-      '<div class="row"><div class="field grow"><input id="unlock-code" autocomplete="off" placeholder="코드 입력" aria-label="코드 입력"></div><button class="btn primary" data-act="code-unlock">확인</button></div>' +
+    var box = codeBoxOn();
+    if (box) h += '<section class="card stack"><h2 class="h2">🔑 관리자 코드</h2><p class="small muted">' + (Lk.admin ? "관리자 인증됨 · 벼락치기를 비롯한 모든 기능이 열려 있어요." : "관리자 코드를 넣으면 벼락치기를 비롯한 모든 기능이 열려요.") + "</p>" +
+      (adminUnlocked() ? "" : '<div class="row"><div class="field grow"><input id="admin-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="관리자 코드" aria-label="관리자 코드"></div><button class="btn primary" data-act="admin-unlock">인증</button></div>') +
       (adminUnlocked() ? '<div class="admin-sw"><div class="grow"><b>관리자 모드</b><p class="small muted">' + (M.adminOff ? "꺼져 있어요. 일반 회원과 똑같은 화면·제한으로 보여요." : "켜져 있어요. 모든 제한이 풀리고 회원 관리를 쓸 수 있어요.") + '</p></div><button class="switch' + (M.adminOff ? "" : " on") + '" data-act="admin-toggle" role="switch" aria-checked="' + !M.adminOff + '" aria-label="관리자 모드"><i></i></button></div>' : "") + "</section>";
+    if (!isGuest()) h += '<section class="card stack"><h2 class="h2">🍀 클로버 선물 코드</h2><p class="small muted">받은 선물 코드를 넣으면 클로버 이파리를 받아요.' +
+      (Lk.admin ? "" : " " + (Lk.cramDeny ? "관리자가 이 계정의 벼락치기 사용을 막아 두었어요." : Lk.cramAllow || !Lk.cram ? "벼락치기가 열려 있어요." : box ? "벼락치기는 위 관리자 코드로 열 수 있어요." : "벼락치기는 관리자가 열어 주면 쓸 수 있어요.")) + "</p>" +
+      '<div class="row"><div class="field grow"><input id="unlock-code" autocomplete="off" placeholder="선물 코드" aria-label="선물 코드"></div><button class="btn primary" data-act="code-unlock">받기</button></div></section>';
     if (isGuest()) {
       h += '<section class="card stack"><h2 class="h2">게스트</h2><p class="small">게스트로 둘러보는 중이에요. 기록은 이 기기에만 잠시 저장돼요. 회원가입하면 기록이 계정에 저장되고 요약본도 볼 수 있어요.</p><div class="row"><button class="btn primary" data-act="join">회원가입하기</button><button class="btn" data-act="logout">나가기</button></div></section>';
       return h;
@@ -1046,11 +1049,15 @@
   function kindOf(k) { return KINDS.filter(function (x) { return x[0] === k; })[0] || KINDS[3]; }
   function ago(ms) { var d = (Date.now() - ms) / 1000; if (d < 60) return "방금"; if (d < 3600) return Math.floor(d / 60) + "분 전"; if (d < 86400) return Math.floor(d / 3600) + "시간 전"; if (d < 86400 * 7) return Math.floor(d / 86400) + "일 전"; return fmtTime(ms).slice(0, 8); }
   function authorInfo() { var P = M.profile, sc = myScore(); return { nick: P.name || "메이트", emoji: P.emoji || "", color: P.color || "", level: sc.tier.name, badge: P.badge || "", vn: Object.keys(verifiedMap()).length }; }
+  var ANON = { nick: "익명 메이트", emoji: "🙈", color: "#8A8F98" };
+  function anonMine(key) { return !!(M && M.myAnon && M.myAnon[key]); } // 내가 쓴 익명 글·댓글 (이 계정 기록에 저장)
+  function markAnon(key) { M.myAnon = M.myAnon || {}; M.myAnon[key] = Date.now(); save(); }
   function authorHTML(v, small) {
+    if (v.anon) return '<div class="b-author">' + avatarHTML(ANON) + '<div class="grow"><div class="my-name"><b>' + ANON.nick + '</b>' + (v._mine ? '<span class="pill">내 글</span>' : "") + (v._who ? '<span class="pill">관리자에게만 · ' + esc(v._who) + "</span>" : "") + '</div><span class="small muted">' + ago(v.at) + (v.cert ? " · " + esc(certShort(v.cert)) : "") + "</span></div></div>";
     var t = tierByName(v.level);
     return '<div class="b-author">' + avatarHTML({ name: v.nick, emoji: v.emoji, color: v.color }) + '<div class="grow"><div class="my-name"><b>' + esc(v.nick || "메이트") + "</b>" + (small ? "" : tierChip(t)) + (v.vn ? '<span class="vchip">🎖️ 인증 메이트</span>' : "") + (small ? "" : badgeChip(v.badge)) + '</div><span class="small muted">' + ago(v.at) + (v.cert ? " · " + esc(certShort(v.cert)) : "") + "</span></div></div>";
   }
-  function canEditPost(v) { return v && (v.uid === ST._uid || isAdmin()); }
+  function canEditPost(v) { return v && ((v.uid && v.uid === ST._uid) || v._mine || isAdmin()); }
   function loadBoard() { ui.board = "loading"; ST.boardList(80).then(function (L) { ui.board = L; if (view === "board") render(); }, function () { ui.board = "error"; if (view === "board") render(); }); }
   function renderBoard() {
     var h = '<div class="page-head"><div><h1>패스메이트</h1><p>메이트들과 질문하고, 오답 풀이를 나누고, 직접 만든 문제를 올려요.</p></div>' + (ST.boardOn() && !isGuest() ? '<button class="btn primary" data-act="b-write">글쓰기</button>' : "") + "</div>";
@@ -1085,9 +1092,13 @@
     var C2 = ui.comments;
     h += '<section class="card stack b-cmts"><h2 class="h2">댓글 ' + (Array.isArray(C2) ? C2.length : "") + "</h2>";
     if (!Array.isArray(C2)) h += '<div class="empty">댓글을 불러오는 중…</div>';
-    else h += C2.length ? C2.map(function (c) { return '<div class="b-cmt">' + authorHTML(c, true) + (c.body ? "<p>" + esc(c.body) + "</p>" : "") + (c.img ? '<button type="button" class="b-cimg" data-act="ph-src"><img src="' + esc(c.img) + '" alt="댓글 사진" loading="lazy"></button>' : "") + (canEditPost(c) ? '<button class="btn sm ghost danger" data-act="c-del" data-id="' + esc(c.id) + '" data-confirm>삭제</button>' : "") + "</div>"; }).join("") : '<p class="small muted">첫 댓글로 풀이나 생각을 남겨 주세요.</p>';
-    h += '<form id="f-cmt" class="b-cform"><div class="b-cin"><textarea id="cm-body" maxlength="1000" placeholder="풀이·답변·응원을 남겨요 (사진만 올려도 돼요)"></textarea><div id="cm-ph" class="ph-row"></div></div><div class="b-cbtns"><label class="btn ph-add" title="사진 붙이기"><input type="file" id="cm-file" accept="image/*" hidden>📷</label><button class="btn primary">등록</button></div></form></section>';
+    else h += C2.length ? C2.map(function (c) { return '<div class="b-cmt">' + authorHTML(c, true) + (c.body ? "<p>" + esc(c.body) + "</p>" : "") + cmtImgsHTML(c) + (canEditPost(c) ? '<button class="btn sm ghost danger" data-act="c-del" data-id="' + esc(c.id) + '" data-confirm>삭제</button>' : "") + "</div>"; }).join("") : '<p class="small muted">첫 댓글로 풀이나 생각을 남겨 주세요.</p>';
+    h += '<form id="f-cmt" class="b-cform"><div class="b-cin"><textarea id="cm-body" maxlength="1000" placeholder="풀이·답변·응원을 남겨요 (사진만 올려도 돼요 · 3장까지, Ctrl+V로 붙여넣기)"></textarea><div id="cm-ph" class="ph-row"></div></div><div class="b-cbtns"><label class="btn ph-add" title="사진 붙이기 (3장까지)"><input type="file" id="cm-file" accept="image/*" multiple hidden>📷 사진</label><button class="btn primary">등록</button></div><label class="check b-anon small"><input type="checkbox" id="cm-anon"' + (ui.cmAnon ? " checked" : "") + '> 🙈 익명으로</label></form></section>';
     return h;
+  }
+  function cmtImgsHTML(c) { // 댓글 사진: img(첫 장) + more(나머지, 최대 2장)
+    var L = (c.img ? [c.img] : []).concat(Array.isArray(c.more) ? c.more : []); if (!L.length) return "";
+    return '<div class="b-cimgs n' + L.length + '">' + L.map(function (d, i) { return '<button type="button" class="b-cimg" data-act="ph-src"><img src="' + esc(d) + '" alt="댓글 사진 ' + (i + 1) + '" loading="lazy"></button>'; }).join("") + "</div>";
   }
   function postImgsHTML(v) {
     if (!v.imgs) return "";
@@ -1100,8 +1111,12 @@
     ui.comments = null;
     ui.postImgs = null;
     var go2 = function (p) { if (!p) { toast("지워진 글이에요"); ui.post = null; render(); return; } ui.post = p; render(); window.scrollTo(0, 0);
+      if (p.anon) {
+        if (anonMine(p.id)) p._mine = true; else ST.ownIs("board/" + p.id).then(function (m) { if (m) { p._mine = true; markAnon(p.id); if (ui.post === p) render(); } });
+        if (isAdmin()) ST.ownWho("board/" + p.id).then(function (uid) { if (!uid) return; ST.memberGet(uid).then(function (mb) { p._who = (mb && (mb.nick || mb.name)) || uid.slice(0, 6); if (ui.post === p) render(); }); }, function () {});
+      }
       if (p.imgs) ST.boardImgs(p.id).then(function (L) { ui.postImgs = L; if (ui.post && ui.post.id === p.id) render(); }, function () { ui.postImgs = []; render(); });
-      ST.commentList(p.id).then(function (L) { ui.comments = L; if (ui.post && ui.post.id === p.id) render(); }, function () { ui.comments = []; render(); }); };
+      ST.commentList(p.id).then(function (L) { L.forEach(function (c) { if (c.anon && anonMine(p.id + "/" + c.id)) c._mine = true; }); ui.comments = L; if (ui.post && ui.post.id === p.id) render(); }, function () { ui.comments = []; render(); }); };
     if (v) go2(v); else ST.boardGet(id).then(go2);
   }
   function composeForm(pre) {
@@ -1118,6 +1133,7 @@
       '<label class="full check"><input type="checkbox" id="cp-hasp"' + (prob || kind === "prob" ? " checked" : "") + '> 객관식 문제 붙이기 (다른 메이트가 바로 풀어 볼 수 있어요)</label>' +
       '<div class="full b-pform" id="cp-prob"' + (prob || kind === "prob" ? "" : " hidden") + ">" + (P.passage ? '<p class="small muted">지문이 함께 올라가요</p>' : "") + '<textarea id="cp-q" maxlength="1000" placeholder="문제 (사진에 문제가 있으면 비워 둬도 돼요)">' + esc(P.q) + "</textarea>" + '<p class="small muted">보기가 사진에 있으면 보기 칸을 비워 두세요. 번호만 눌러서 풀 수 있어요.</p>' + oFields +
       '<div class="row"><label class="small" for="cp-a">정답</label><select id="cp-a">' + [1, 2, 3, 4, 5].map(function (n) { return '<option value="' + n + '"' + (+P.a === n ? " selected" : "") + ">" + "①②③④⑤"[n - 1] + "</option>"; }).join("") + '</select><label class="small" for="cp-n">보기 수</label><select id="cp-n"><option value="4"' + ((P.o || []).length > 4 ? "" : " selected") + '>4개</option><option value="5"' + ((P.o || []).length > 4 ? " selected" : "") + '>5개</option></select></div><textarea id="cp-e" maxlength="1500" placeholder="해설 (선택)">' + esc(P.e || "") + "</textarea></div>" +
+      '<label class="full check b-anon"><input type="checkbox" id="cp-anon"' + (pre.anon ? " checked" : "") + '> 🙈 익명으로 올리기 <small class="muted">닉네임·등급·배지가 안 보여요. 관리자만 누가 썼는지 알 수 있어요</small></label>' +
       '<p class="full form-err" id="cp-err" hidden></p>' + actions(true, "", "", "올리기") + "</form>", function () {
       var k = kind;
       $("#cp-kind").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; k = b.dataset.v; $all("#cp-kind button").forEach(function (x) { x.classList.toggle("on", x === b); }); if (k === "prob") { $("#cp-hasp").checked = true; $("#cp-prob").hidden = false; } };
@@ -1140,12 +1156,14 @@
           pr = { q: $("#cp-q").value.trim(), o: o, a: a, e: $("#cp-e").value.trim(), src: (prob && prob.src) || "", passage: (prob && prob.passage) || "" };
         }
         if (!$("#cp-body").value.trim() && !pr && !photos.length) { er.textContent = "내용을 적거나 사진을 붙여 주세요"; er.hidden = false; return; }
-        var v = Object.assign(authorInfo(), { kind: k, cert: $("#cp-cert").value, title: $("#cp-title").value.trim(), body: $("#cp-body").value.trim(), prob: pr, tries: 0, oks: 0, imgs: photos.length });
+        var anon = $("#cp-anon").checked;
+        var v = Object.assign(anon ? { anon: true } : authorInfo(), { kind: k, cert: $("#cp-cert").value, title: $("#cp-title").value.trim(), body: $("#cp-body").value.trim(), prob: pr, tries: 0, oks: 0, imgs: photos.length });
         var btn = $("#f-post button.primary"); btn.disabled = true; btn.textContent = photos.length ? "사진 올리는 중…" : "올리는 중…";
         var thumbP = photos.length ? fetch(photos[0].d).then(function (r) { return r.blob(); }).then(function (bl) { return shrinkImage(bl, 360, 30000); }).then(function (t) { v.thumb = t.d; }, function () {}) : Promise.resolve();
-        thumbP.then(function () { return ST.boardAdd(v); }).then(function (id) {
-          return photos.reduce(function (pr2, x, i) { return pr2.then(function () { return ST.boardImgAdd(id, i, { d: x.d, w: x.w, h: x.h }); }); }, Promise.resolve()).then(function () { return id; });
-        }).then(function (id) { closeModal(); v.id = id; v.uid = ST._uid; v.at = Date.now(); v.cn = 0; if (Array.isArray(ui.board)) ui.board.unshift(v); go("board"); openPost(id); toast("글을 올렸어요"); },
+        thumbP.then(function () { return ST.boardAdd(v, anon); }).then(function (id) {
+          if (anon) markAnon(id);
+          return photos.reduce(function (pr2, x, i) { return pr2.then(function () { return ST.boardImgAdd(id, i, { d: x.d, w: x.w, h: x.h }, anon); }); }, Promise.resolve()).then(function () { return id; });
+        }).then(function (id) { closeModal(); v.id = id; if (anon) v._mine = true; else v.uid = ST._uid; v.at = Date.now(); v.cn = 0; if (Array.isArray(ui.board)) ui.board.unshift(v); go("board"); openPost(id); toast("글을 올렸어요"); },
           function () { btn.disabled = false; btn.textContent = "올리기"; er.textContent = "올리지 못했어요. 잠시 후 다시 해 주세요"; er.hidden = false; });
       };
     });
@@ -1526,6 +1544,7 @@
   /* ----- 공부 화면 열고 닫기 (같은 페이지 안) ----- */
   var DATA = {
     comp1: { dir: "data/c1/", files: ["exam", "questions", "images1", "images2", "images3", "images4", "images5", "summary", "concept", "glossary"] }, // 그림은 GitHub 업로드용으로 5개로 나눔
+    comp2: { dir: "data/c1/", files: ["exam", "questions", "images1", "images2", "images3", "images4", "images5", "summary", "concept", "glossary", "../c2/exam"] }, // 컴활 2급 = 1급 자료의 1·2과목 (data/c2/exam.js가 골라 냄)
     arch: { dir: "data/ar/", files: ["exam", "questions", "summary", "concept", "glossary"] },
     adsp: { dir: "data/ad/", files: ["exam", "questions", "images", "summary", "concept", "glossary"] },
     khist: { dir: "data/kh/", files: ["exam", "questions", "summary", "concept", "glossary"] }
@@ -1598,25 +1617,28 @@
   };
   /* 잠금 화면: 게스트는 핵심요약·플래시 카드·벼락치기 X, 회원은 벼락치기에 코드 필요, 관리자 코드면 모두 열림 */
   var LOCKMSG = {
-    cram: ["벼락치기는 코드가 있어야 열려요", "받은 벼락치기 코드나 관리자 코드를 넣어 주세요."],
+    cram: ["벼락치기는 코드가 있어야 열려요", "관리자 코드를 넣어 주세요."],
+    cramWait: ["벼락치기가 잠겨 있어요", "관리자가 이 계정의 벼락치기를 열어 주면 쓸 수 있어요. 문제풀기·개념학습·요약본은 그대로 쓸 수 있어요."],
     cramDeny: ["벼락치기를 쓸 수 없는 계정이에요", "관리자가 이 계정의 벼락치기 사용을 막아 두었어요. 문제풀기·개념학습·요약본은 그대로 쓸 수 있어요."],
-    cramGuest: ["게스트는 벼락치기를 쓸 수 없어요", "회원가입하고 코드를 넣으면 열려요."],
+    cramGuest: ["게스트는 벼락치기를 쓸 수 없어요", "회원가입하면 관리자가 열어 줄 수 있어요."],
     sum: ["게스트는 요약본을 볼 수 없어요", "회원가입하면 바로 볼 수 있어요."],
     flash: ["게스트는 플래시 카드를 쓸 수 없어요", "플래시 카드는 요약본으로 만들어져서 회원만 쓸 수 있어요."]
   };
   window.PM_GATE = function (t, top) {
     var L = locks();
-    var key = t === "cram" && L.cram ? (L.cramDeny ? "cramDeny" : L.guest ? "cramGuest" : "cram") : (t === "sum" || t === "flash") && L.sum ? t : null;
+    var key = t === "cram" && L.cram ? (L.cramDeny ? "cramDeny" : L.guest ? "cramGuest" : codeBoxOn() ? "cram" : "cramWait") : (t === "sum" || t === "flash") && L.sum ? t : null;
     if (!key) return false;
     var root = $("#study"), app = root.querySelector(".s-app"), m = LOCKMSG[key];
     app.innerHTML = (top || "") + '<div class="pm-lock"><div class="pm-lock-ic" aria-hidden="true">🔒</div><h2>' + m[0] + "</h2><p>" + m[1] + "</p>" +
-      (key === "cramDeny" ? "" : '<form id="pmLockF"><label for="pmCode">' + (L.guest ? "관리자 코드" : "코드") + '</label><input id="pmCode" autocomplete="off" required>' +
+      (key !== "cram" ? "" : '<form id="pmLockF"><label for="pmCode">관리자 코드</label><input id="pmCode" autocomplete="off" required>' +
       '<p class="pm-lock-err" id="pmLockE" hidden></p><button class="pm-lock-btn">열기</button></form>') +
       (L.guest ? '<button class="pm-lock-sub" id="pmJoin" type="button">회원가입하러 가기</button>' : "") + "</div>";
     if ($("#pmLockF")) $("#pmLockF").onsubmit = function (e) {
       e.preventDefault();
       Promise.resolve(unlockCode($("#pmCode").value)).then(function (r) {
-        if (!r.ok) { var er = $("#pmLockE"); er.textContent = r.msg; er.hidden = false; return; }
+        if (!r.ok) { var er = $("#pmLockE"); er.textContent = r.msg; er.hidden = false;
+          if (r.verify && !$("#pmVerify")) { var vb = document.createElement("button"); vb.type = "button"; vb.id = "pmVerify"; vb.className = "pm-lock-sub"; vb.textContent = "인증 메일 보내기"; vb.onclick = function () { ST.sendVerify().then(function (x) { er.textContent = x.ok ? "인증 메일을 보냈어요. 메일의 링크를 누른 뒤 여기서 코드를 다시 넣어 주세요" : x.msg; }); }; er.parentNode.insertBefore(vb, er.nextSibling); }
+          return; }
         var goTab = function () { var b = root.querySelector('.s-nav [data-tab="' + (t === "flash" ? "home" : t) + '"]'); if (b) b.click(); };
         if (r.wish) { app.innerHTML = (top || "") + '<div class="pm-lock pm-wish"><div class="pm-lock-ic" aria-hidden="true">✨</div><h2>' + r.msg + '</h2><p>Que le ciel vous entende</p></div>'; setTimeout(goTab, 1800); }
         else goTab();
@@ -1635,9 +1657,18 @@
   }
   /* ----- 게스트·코드 잠금 ----- */
   function isGuest() { return !!(ST.user && ST.user.guest); }
+  /* 관리자 코드 칸은 코드가 통할 수 있는 계정에만 보여요 (다른 계정·게스트에겐 칸 자체를 숨김) — 이메일 인증 전이어도 보여서 인증 메일을 받을 수 있게 */
+  function codeBoxOn() {
+    var u = ST.user;
+    if (!u || u.guest) return false;
+    if (ST.mode === "local") return true;
+    if (ST.mode === "cloud") return !!u.owner;
+    return !!(u.email && u.email.toLowerCase() === C.codes.adminEmail);
+  }
   function adminEligible() {
     var u = ST.user, e = C.codes.adminEmail;
     if (!u || u.guest) return false;
+    if (ST.mode === "local") return true; // 온라인 저장소 없이 이 기기에서만 쓸 때: 관리자 코드만 맞으면 됨
     if (ST.mode === "cloud") return !!u.owner; // 앱 링크: 앱 주인 계정만
     return !!(u.email && u.email.toLowerCase() === e && u.verified); // GitHub(Firebase): 관리자 이메일 + 인증 완료
   }
@@ -1651,6 +1682,7 @@
   }
   function adminUnlocked() { return !!(unlockState().admin && adminEligible()); }
   function isAdmin() { return adminUnlocked() && !(M && M.adminOff); }
+  window.PM_ADMIN = function () { return isAdmin(); }; // 공부 화면(engine.js)의 관리자 전용 메뉴(7일 합격 계획표)가 이걸 봐요
   function myPerm() { return (!isGuest() && ui.perm) || {}; }
   function blocked() { return !!(myPerm().block && !isAdmin()); }
   function locks() {
@@ -1658,14 +1690,22 @@
     var deny = !a && pm.cram === "deny", allow = !g && pm.cram === "allow";
     return { guest: g, admin: a, cram: deny || !(a || allow || (!g && u.cram)), cramDeny: deny, cramAllow: allow && !a, sum: g && !a };
   }
-  function unlockCode(code) {
-    var h = ST.codeHash(code);
+  /* 혼자 쓰는 앱(컴활·ADsP·건축기사·한능검)에서 쓰던 예전 코드도 똑같이 받아요 — 어느 앱에서든 같은 코드가 통하게 */
+  function oldCodeKind(v) { var n = String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, ""), x = 5381; for (var i = 0; i < n.length; i++) x = ((x * 33) ^ n.charCodeAt(i)) >>> 0; var k = x.toString(36); return k === "1g7ltp7" ? "admin" : k === "18esp9g" ? "cram" : ""; }
+  function unlockCode(code, giftOnly) {
+    code = String(code || "").normalize("NFC");
+    var h = ST.codeHash(code), old = giftOnly ? "" : oldCodeKind(code);
+    if (giftOnly) return giftCode(h);
+    if (old === "admin") h = C.codes.admin; else if (old === "cram" && h !== C.codes.admin) h = C.codes.cram;
+    if (h === C.codes.admin && !codeBoxOn()) return { ok: false, msg: "코드가 맞지 않아요" }; // 코드 칸이 없는 계정엔 관리자 코드를 알려 주지 않음
     if (h === C.codes.admin) {
       return ST.refreshVerified().then(function () {
         var u = ST.user || {}, e = C.codes.adminEmail;
         if (ST.mode === "cloud") { if (!u.owner) return { ok: false, msg: "관리자 인증은 관리자 계정으로 로그인했을 때만 할 수 있어요" }; setUnlock("admin"); return { ok: true, msg: "관리자 인증 완료! 모든 제한이 풀렸어요" }; }
-        if (!u.email || u.email.toLowerCase() !== e) return { ok: false, msg: "관리자 인증은 관리자 계정으로 로그인했을 때만 할 수 있어요" };
-        if (!u.verified) return { ok: false, msg: "관리자 계정의 이메일 인증을 먼저 마쳐 주세요 (내 계정 → 인증 메일 보내기)" };
+        if (ST.mode === "local") { if (u.guest) return { ok: false, msg: "관리자 코드가 맞아요. 다만 게스트는 관리자 인증을 할 수 없어요 — 회원으로 로그인한 뒤 다시 넣어 주세요" }; setUnlock("admin"); return { ok: true, msg: "관리자 인증 완료! (이 기기 전용 계정) 모든 제한이 풀렸어요" }; }
+        if (u.guest) return { ok: false, msg: "관리자 코드가 맞아요. 다만 게스트는 관리자 인증을 할 수 없어요 — 관리자 계정(" + e + ")으로 로그인한 뒤 다시 넣어 주세요" };
+        if (!u.email || u.email.toLowerCase() !== e) return { ok: false, msg: "관리자 코드가 맞아요. 다만 지금 로그인한 계정(" + (u.email || "아이디 계정") + ")은 관리자 계정이 아니에요 — " + e + " 으로 로그인한 뒤 다시 넣어 주세요" };
+        if (!u.verified) return { ok: false, verify: true, msg: "관리자 코드가 맞아요. 다만 " + e + " 의 이메일 인증이 아직 안 됐어요 — 아래 [인증 메일 보내기]를 누르고, 메일의 링크를 누른 뒤 다시 넣어 주세요" };
         setUnlock("admin"); return { ok: true, msg: "관리자 인증 완료! 모든 제한이 풀렸어요" };
       });
     }
@@ -1674,6 +1714,9 @@
       if (isGuest()) return { ok: false, msg: "게스트는 벼락치기를 쓸 수 없어요. 회원가입 후 코드를 넣어 주세요" };
       setUnlock("cram"); return { ok: true, msg: "하늘이 당신의 소원을 들어주길", wish: true };
     }
+    return giftCode(h);
+  }
+  function giftCode(h) { // 클로버 선물 코드 (관리자·벼락치기 코드와 따로)
     if (isGuest() || !ST.membersOn()) return { ok: false, msg: "코드가 맞지 않아요" };
     return ST.getGift(h).then(function (g) {
       if (!g || !(+g.leaves > 0)) return { ok: false, msg: "코드가 맞지 않아요" };
@@ -1711,15 +1754,22 @@
     var sq = $("#sum-q"); if (sq) { var tm; sq.oninput = function () { var v = this.value; clearTimeout(tm); tm = setTimeout(function () { ui.sumQ = v; ui.sumLimit = 20; render(); var el = $("#sum-q"); if (el) { el.focus(); el.setSelectionRange(v.length, v.length); } }, 250); }; }
     var bc = $("#b-cert"); if (bc) bc.onchange = function () { ui.bCert = this.value; render(); };
     var cf = $("#f-cmt"); if (cf) cf.onsubmit = function (e) {
-      e.preventDefault(); var v = ui.post, t = $("#cm-body").value.trim(), ph = ui.cmPhoto; if (!v || (!t && !ph)) return; var btn = cf.querySelector("button.primary"); btn.disabled = true;
-      var c = Object.assign(authorInfo(), { body: t }); if (ph) c.img = ph.d;
-      ST.commentAdd(v.id, c).then(function (id) { ui.cmPhoto = null; c.id = id; c.uid = ST._uid; c.at = Date.now(); ui.comments = (ui.comments || []).concat([c]); v.cn = (+v.cn || 0) + 1; render(); ST.boardPatch(v.id, { cn: v.cn }).catch(function () {}); },
+      e.preventDefault(); var v = ui.post, t = $("#cm-body").value.trim(), phs = ui.cmPhotos || []; if (!v || (!t && !phs.length)) return; var btn = cf.querySelector("button.primary"); btn.disabled = true;
+      var anon = !!($("#cm-anon") && $("#cm-anon").checked); ui.cmAnon = anon;
+      var c = Object.assign(anon ? { anon: true } : authorInfo(), { body: t }); if (phs.length) { c.img = phs[0].d; if (phs.length > 1) c.more = phs.slice(1).map(function (x) { return x.d; }); }
+      ST.commentAdd(v.id, c, anon).then(function (id) { ui.cmPhotos = []; c.id = id; if (anon) { c._mine = true; markAnon(v.id + "/" + id); } else c.uid = ST._uid; c.at = Date.now(); ui.comments = (ui.comments || []).concat([c]); v.cn = (+v.cn || 0) + 1; render(); ST.boardPatch(v.id, { cn: v.cn }).catch(function () {}); },
         function () { btn.disabled = false; toast("댓글을 올리지 못했어요"); });
     };
     var cmf = $("#cm-file"); if (cmf) {
-      var showCm = function () { var box = $("#cm-ph"); if (box) box.innerHTML = ui.cmPhoto ? '<span class="ph-it"><img src="' + ui.cmPhoto.d + '" alt=""><button type="button" id="cm-phx" aria-label="사진 빼기">×</button></span>' : ""; var x = $("#cm-phx"); if (x) x.onclick = function () { ui.cmPhoto = null; showCm(); }; };
+      if (!Array.isArray(ui.cmPhotos)) ui.cmPhotos = [];
+      var showCm = function () { var box = $("#cm-ph"); if (!box) return;
+        box.innerHTML = ui.cmPhotos.map(function (x, i) { return '<span class="ph-it"><img src="' + x.d + '" alt="사진 ' + (i + 1) + '"><button type="button" data-i="' + i + '" aria-label="사진 빼기">×</button></span>'; }).join("");
+        $all("#cm-ph button").forEach(function (b) { b.onclick = function () { ui.cmPhotos.splice(+b.dataset.i, 1); showCm(); }; }); };
+      var addCm = function (list) { var room = 3 - ui.cmPhotos.length; if (room <= 0) { toast("댓글 사진은 3장까지 붙일 수 있어요"); return; }
+        pickedFiles(list, room, 1200, 180000).then(function (L) { ui.cmPhotos = ui.cmPhotos.concat(L).slice(0, 3); showCm(); }); };
       showCm();
-      cmf.onchange = function () { pickedFiles(this.files, 1, 1200, 200000).then(function (L) { if (L[0]) { ui.cmPhoto = L[0]; showCm(); } }); this.value = ""; };
+      cmf.onchange = function () { addCm(this.files); this.value = ""; };
+      if (cf) cf.onpaste = function (e) { var it = (e.clipboardData && e.clipboardData.files) || []; if (it.length) { e.preventDefault(); addCm(it); } };
     }
     var gf = $("#f-gift"); if (gf) gf.onsubmit = function (e) {
       e.preventDefault(); var code = $("#gf-code").value.trim(), n = Math.max(1, Math.min(40, +$("#gf-n").value || 0)), h = ST.codeHash(code);
@@ -1822,7 +1872,8 @@
     "acct-record": function () { closeModal(); ui.myTab = "acct"; go("record"); },
     "guest": function () { ST.loginGuest(); ui.pendingProfile = { name: "게스트", intro: "" }; afterLogin(); toast("게스트로 둘러봐요. 기록은 이 기기에만 잠시 저장돼요"); },
     "join": function () { closeModal(); joinFromGuest(); },
-    "code-unlock": function () { var i = $("#unlock-code"); if (!i || !i.value.trim()) return; Promise.resolve(unlockCode(i.value)).then(function (r) { toast(r.msg); if (r.ok) render(); }); },
+    "code-unlock": function () { var i = $("#unlock-code"); if (!i || !i.value.trim()) return; Promise.resolve(unlockCode(i.value, true)).then(function (r) { toast(r.msg); if (r.ok) render(); }); },
+    "admin-unlock": function () { var i = $("#admin-code"); if (!i || !i.value.trim()) return; Promise.resolve(unlockCode(i.value)).then(function (r) { if (r.ok && r.wish) r = { ok: false, msg: "관리자 코드가 아니에요" }; toast(r.msg); if (r.ok) render(); else if (r.verify) ST.sendVerify().then(function (x) { if (x.ok) toast("인증 메일을 보냈어요. 메일의 링크를 누른 뒤 코드를 다시 넣어 주세요"); }); }); },
     "send-verify": function () { ST.sendVerify().then(function (r) { toast(r.ok ? "인증 메일을 보냈어요. 메일의 링크를 누른 뒤 다시 로그인해 주세요" : r.msg); }); },
     "eng": function (b) { if (blocked()) { toast("관리자가 이용을 제한한 계정이에요"); return; } openStudy(b.dataset.id, b.dataset.tab, b.dataset.sview); },
     "eng-import": function (b) { var v = legacyData(b.dataset.id); if (!v) return; setEngStore(b.dataset.id, v); render(); toast("예전 기록을 가져왔어요"); },
@@ -1932,6 +1983,7 @@
   });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && !$("#modal").hidden) { closeModal(); return; }
+    if (e.key === "Enter" && (e.target.id === "admin-code" || e.target.id === "unlock-code")) { e.preventDefault(); acts[e.target.id === "admin-code" ? "admin-unlock" : "code-unlock"](); return; }
     if (!session || session.done || !$("#modal").hidden) return;
     var tag = (e.target.tagName || "").toLowerCase(); if (tag === "input" || tag === "textarea" || tag === "select") return;
     var q = session.qs[session.i];

@@ -6,8 +6,9 @@
 window.PM_CATALOG = {
   /* 잠금 코드 — 코드 글자 대신 바꾼 값(해시)만 적어 둬요. 코드를 바꾸려면 HAE에게 새 값을 받아 바꾸기.
      admin: 관리자 코드 (모든 제한 해제, adminEmail 계정으로 로그인 + 이메일 인증된 경우에만)
-     cram:  벼락치기 열기 코드 (회원만) */
-  codes: { admin: "q2vguzm7ks", cram: "1etm26p98tj", adminEmail: "lumina.hae@gmail.com" },
+     cram:  벼락치기 열기 코드 — 관리자 코드와 같은 값 (코드 하나로 관리자·벼락치기 둘 다)
+     코드 칸은 코드가 통하는 계정(adminEmail)에만 보여요. 다른 회원의 벼락치기는 회원 관리에서 [허용]으로 열어 주기 */
+  codes: { admin: "q2vguzm7ks", cram: "q2vguzm7ks", adminEmail: "lumina.hae@gmail.com" },
   sites: {
     qnet: { name: "큐넷", url: "https://www.q-net.or.kr" },
     korcham: { name: "대한상공회의소 자격평가사업단", url: "https://license.korcham.net" },
@@ -17,13 +18,22 @@ window.PM_CATALOG = {
 
   certs: [
     {
-      id: "comp1", name: "컴퓨터활용능력 1급", short: "컴활 1급", org: "대한상공회의소", color: "#3B6FD9", site: "korcham", pack: "comp1", qn: 2321, cn: 28,
-      diff: { level: 5, label: "매우 어려움", rates: [["필기", "약 26%", "2025"], ["실기", "8.8%", "2025"]], tip: "필기는 기출 반복으로 충분히 넘을 수 있어요. 진짜 고비는 실기(엑셀·액세스 실무)예요.", src: "합격률: 대한상공회의소 통계를 인용한 자료 (링커리어 정리)" },
+      id: "comp1", name: "컴퓨터활용능력 1급", short: "컴활 1급", org: "대한상공회의소", color: "#3B6FD9", site: "korcham", pack: "comp1", qn: 2341, cn: 29,
+      diff: { level: 5, label: "매우 어려움", rates: [["필기", "26.9%", "2025"], ["실기", "8.8%", "2025"]], tip: "필기는 기출 반복으로 충분히 넘을 수 있어요. 진짜 고비는 실기(엑셀·액세스 실무)예요.", src: "합격률: 대한상공회의소 통계를 인용한 자료 (링커리어 정리)" },
       stages: [
         { name: "필기", subjects: ["컴퓨터 일반", "스프레드시트 일반", "데이터베이스 일반"], subjMin: 40, passMin: 60 },
         { name: "실기", subjects: ["스프레드시트 실무", "데이터베이스 실무"], subjMin: 70, passMin: 70 }
       ],
       exam: { count: 60, minutes: 60, perSubject: [20, 20, 20] }
+    },
+    {
+      id: "comp2", name: "컴퓨터활용능력 2급", short: "컴활 2급", org: "대한상공회의소", color: "#5B8DEF", site: "korcham", pack: "comp2", qn: 1506, cn: 20,
+      diff: { level: 3, label: "보통", rates: [["필기", "34.8%", "2025"], ["실기", "44.1%", "2025"]], tip: "필기는 1급 1·2과목과 범위가 거의 같아요. 실기는 엑셀만(40분, 70점 이상).", src: "합격률: 한국산업인력공단 2026 국가기술자격 통계연보(2025년)" },
+      stages: [
+        { name: "필기", subjects: ["컴퓨터 일반", "스프레드시트 일반"], subjMin: 40, passMin: 60 },
+        { name: "실기", subjects: ["스프레드시트 실무"], subjMin: 0, passMin: 70 }
+      ],
+      exam: { count: 40, minutes: 40, perSubject: [20, 20] }
     },
     {
       id: "arch", name: "건축기사", short: "건축기사", org: "한국산업인력공단", color: "#C2571A", site: "qnet", pack: "arch", qn: 3900, cn: 24,
@@ -96,6 +106,6 @@ window.PM_CATALOG = {
     { certs: ["khist"], title: "한능검 2027년 첫 회차", est: true, regText: "시험 약 한 달 전", examText: "2027년 2월 예상", sortDate: "2027-02-01", site: "history", note: "국사편찬위원회 공고 후 확정돼요" },
 
     // 컴활 1급 — 상시검정
-    { certs: ["comp1"], title: "컴활 1급 필기·실기 상시검정", always: true, regText: "상시 접수 · 원하는 날짜와 시험장 선택", examText: "접수한 날짜", site: "korcham", note: "인기 시험장은 빨리 차요. 2주 전쯤 미리 잡는 걸 추천해요" }
+    { certs: ["comp1", "comp2"], title: "컴활 1·2급 필기·실기 상시검정", always: true, regText: "상시 접수 · 원하는 날짜와 시험장 선택", examText: "접수한 날짜", site: "korcham", note: "인기 시험장은 빨리 차요. 2주 전쯤 미리 잡는 걸 추천해요" }
   ]
 };

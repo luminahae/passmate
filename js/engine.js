@@ -202,7 +202,7 @@ function render(){
   if(tab==='quiz') tab='home';
   if(window.PM_GATE&&window.PM_GATE(tab==='home'&&view&&view.type==='flash'?'flash':tab,topbar(''))){ nav.hidden=false; ROOT.classList.remove('ppon','cbton'); return; } // 패스메이트 잠금(게스트·벼락치기 코드) — 잠금 화면에서도 아래 메뉴는 보이게
   if(view&&view.type==='result') return renderResult(view.res);
-  if(tab==='home'&&view){const V={saved:renderSaved,search:renderSearch,today:renderToday,flash:renderFlash,custom:renderCustom,gloss:renderGloss,p20:renderP20}[view.type]; if(V) return V();}
+  if(tab==='home'&&view){const V={plan7:renderPlan7,saved:renderSaved,search:renderSearch,today:renderToday,flash:renderFlash,custom:renderCustom,gloss:renderGloss,p20:renderP20}[view.type]; if(V) return V();}
   if(tab==='home') return renderHome();
   if(tab==='notes') return renderNotes();
   if(tab==='sum') return renderSum();
@@ -273,8 +273,10 @@ function startExam(o,pr){
   bg.innerHTML=`<div class="sheet confirm"><b>${esc(SL(o.title))} · ${pr?'연습모드':'시험모드'} · 어떻게 풀까요?</b><span class="hint">${o.ids.length}문항 · ${pr?'푼 문제만 채점해서 점수 저장':'제한 시간 '+limMin(o.ids)+'분'}</span>
   <div class="pick2"><button class="${isC?'on':''}" data-t="cbt"><b>CBT 시험지로 풀기</b><span>2단 시험지 + 답안지 · ${tm} · 채점하기로 끝내기</span></button><button class="${!isC?'on':''}" data-t="one"><b>한 문제씩 풀기</b><span>${sub==='exam'?'끝나고 채점':'바로 채점'} · ${tm}</span></button></div>
   ${pr?'':`<div class="vseg" id="pkMode"><span>한 문제씩 채점</span><button data-v="instant" class="${sub==='instant'?'on':''}">바로 채점</button><button data-v="exam" class="${sub==='exam'?'on':''}">끝나고 채점</button></div>`}
+  <button class="btn ghost pdfbtn" id="pkPdf">📄 시험지 PDF로 받기</button>
   <button class="btn ghost" id="pkX">취소</button></div>`;
   ROOT.appendChild(bg);
+  bg.querySelector('#pkPdf').onclick=()=>{bg.remove();pdfAsk(o);};
   bg.querySelectorAll('#pkMode button').forEach(x=>x.onclick=e=>{e.stopPropagation();sub=x.dataset.v;store.pref.lastMode=sub;save();bg.querySelectorAll('#pkMode button').forEach(y=>y.classList.toggle('on',y===x));const sp=bg.querySelector('[data-t="one"] span');if(sp)sp.textContent=(sub==='exam'?'끝나고 채점':'바로 채점')+' · '+tm;});
   bg.onclick=e=>{if(e.target===bg)bg.remove();}; bg.querySelector('#pkX').onclick=()=>bg.remove();
   bg.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{bg.remove();
@@ -284,6 +286,73 @@ function startExam(o,pr){
     save(); startSession(Object.assign({instant:curMode()==='instant',cbt:curMode()==='cbt',limit:limOf(o.ids),kind:'exam'},o));});
 }
 function curMode(){return store.pref.mode||(store.pref.instant?'instant':'exam');}
+/* ===== 시험지 PDF 만들기 (HAE) — 2단 시험지 + 정답표(+해설)를 A4 PDF로 ===== */
+function pdfAsk(o){
+  const bg=document.createElement('div'); bg.className='sheetbg center';
+  bg.innerHTML=`<div class="sheet confirm"><b>📄 ${esc(SL(o.title))} 시험지 PDF</b><span class="hint">${o.ids.length}문항 · A4 2단 시험지 · 인쇄하거나 태블릿에 필기해서 풀 수 있어요.</span>
+  <label class="pdfopt"><input type="checkbox" id="poKey" checked> 맨 뒤에 정답표 넣기</label>
+  <label class="pdfopt"><input type="checkbox" id="poExp"> 해설도 넣기 (쪽 수가 늘어나요)</label>
+  <span class="hint" id="poMsg"></span>
+  <div class="row"><button class="btn" id="poGo">PDF 만들기</button><button class="btn ghost" id="poX">닫기</button></div></div>`;
+  ROOT.appendChild(bg);
+  const msg=t=>{bg.querySelector('#poMsg').textContent=t;};
+  bg.querySelector('#poX').onclick=()=>bg.remove(); bg.onclick=e=>{if(e.target===bg&&!bg._busy)bg.remove();};
+  bg.querySelector('#poGo').onclick=async e=>{const b=e.currentTarget;if(bg._busy)return;bg._busy=1;b.disabled=true;
+    try{await makeExamPdf(o,{key:bg.querySelector('#poKey').checked,exp:bg.querySelector('#poExp').checked},msg);}
+    catch(err){msg('PDF를 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러주세요.');}
+    finally{bg._busy=0;b.disabled=false;}};
+}
+function loadJS(src){return new Promise((ok,no)=>{if(document.querySelector(`script[data-src="${src}"]`)&&window.__ldjs&&window.__ldjs[src])return ok();const sc=document.createElement('script');sc.src=src;sc.dataset.src=src;sc.onload=()=>{(window.__ldjs=window.__ldjs||{})[src]=1;ok();};sc.onerror=no;document.head.appendChild(sc);});}
+function imgsReady(el){return Promise.race([Promise.all([...el.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.addEventListener('load',r);im.addEventListener('error',r);}))),new Promise(r=>setTimeout(r,8000))]);}
+async function makeExamPdf(o,opt,msg){
+  msg('PDF 도구 불러오는 중…');
+  await loadJS('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+  await loadJS('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const ids=o.ids, Q=ids.map(id=>QM[id]);
+  /* 회차별 그림 파일이 필요한 문제는 먼저 불러오기 */
+  Q.forEach(q=>{if(q.f&&!window.FIGS[q.fid||q.id])loadFig(q.set);});
+  for(let t=0;t<40&&Q.some(q=>q.f&&!window.FIGS[q.fid||q.id]);t++) await new Promise(r=>setTimeout(r,200));
+  try{await document.fonts.ready;}catch(_){}
+  const W=794,H=1123,PAD=44;
+  const host=document.createElement('div'); host.className='xp-host'; ROOT.appendChild(host);
+  const title=`${EX.name.replace(' 필기','')} 필기 : ${SL(o.title)}`;
+  const pages=[];
+  const newPage=(first,label)=>{const pg=document.createElement('div');pg.className='xp-page';
+    pg.innerHTML=(first?`<div class="xp-h1">${esc(title)}</div><div class="xp-info"><span>${ids.length}문항 · ${limMin(ids)}분</span><span>수험번호 ____________</span><span>성명 ____________</span></div>`:`<div class="xp-h2">${esc(title)}${label?` · ${label}`:''}</div>`)+
+      `<div class="xp-cols"><div class="xp-col"></div><div class="xp-col"></div></div><div class="xp-foot">- ${pages.length+1} -</div>`;
+    host.appendChild(pg);pages.push(pg);return pg;};
+  /* 블록을 2단으로 흘려 넣기 */
+  const flow=(blocks,label)=>{let pg=newPage(pages.length===0,label),ci=0;let col=pg.querySelectorAll('.xp-col')[0];
+    blocks.forEach(html=>{const d=document.createElement('div');d.innerHTML=html;const el=d.firstElementChild;col.appendChild(el);
+      if(col.scrollHeight>col.clientHeight+1&&col.children.length>1){col.removeChild(el);ci++;if(ci>1){pg=newPage(false,label);ci=0;}col=pg.querySelectorAll('.xp-col')[ci];col.appendChild(el);}});};
+  let qBlocks=[];let lastS=null;
+  Q.forEach((q,i)=>{
+    if(q.s!==lastS){qBlocks.push(`<div class="xp-subj">${q.s}과목 : ${esc(SUBJ[q.s]||'')}</div>`);lastS=q.s;}
+    const stem=q.full&&q.img?`<div class="xp-qt"><b>${i+1}.</b></div>${imgsHTML(q,'xp-img')}`:`<div class="xp-qt"><b>${i+1}.</b><span>${esc(q.q)}</span></div>${imgsHTML(q,'xp-img')}`;
+    qBlocks.push(`<div class="xp-q">${stem}<ol>${q.o.map((t,j)=>`<li><i>${MK[j]||j+1}</i><span>${esc(t)}</span></li>`).join('')}</ol></div>`);});
+  msg('시험지 만드는 중…');
+  await new Promise(r=>setTimeout(r,50));
+  flow(qBlocks=qBlocks.map(h=>h.replace(/ loading="lazy"/g,'')));
+  await imgsReady(host);
+  /* 그림이 늦게 떠서 넘친 경우 다시 흘려 넣기 */
+  if([...host.querySelectorAll('.xp-col')].some(c=>c.scrollHeight>c.clientHeight+1)){host.innerHTML='';pages.length=0;flow(qBlocks);}
+  if(opt.key){const pg=newPage(false,'정답');const box=pg.querySelector('.xp-cols');box.className='xp-key';
+    box.innerHTML=`<div class="xp-keyt">정답표</div><table>${Array.from({length:Math.ceil(ids.length/10)},(_,r)=>`<tr>${Array.from({length:10},(_,k)=>{const i=r*10+k;return i<ids.length?`<td><small>${i+1}</small><b>${MK[Q[i].a-1]||Q[i].a}</b></td>`:'<td></td>';}).join('')}</tr>`).join('')}</table>`;}
+  if(opt.exp){flow(Q.map((q,i)=>`<div class="xp-e"><b>${i+1}. 정답 ${MK[q.a-1]||q.a}</b>${q.eimg?`<img class="xp-img" src="${q.eimg}" alt="">`:`<p>${esc(q.e||'')}</p>`}</div>`),'해설');
+    await imgsReady(host);}
+  pages.forEach((pg,i)=>{const f=pg.querySelector('.xp-foot');if(f)f.textContent=`- ${i+1} / ${pages.length} -`;});
+  const {jsPDF}=window.jspdf; const pdf=new jsPDF({unit:'mm',format:'a4',compress:true});
+  for(let i=0;i<pages.length;i++){msg(`PDF 만드는 중… ${i+1} / ${pages.length}쪽`);
+    const cv=await window.html2canvas(pages[i],{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,width:W,height:H,windowWidth:W});
+    if(i)pdf.addPage(); pdf.addImage(cv.toDataURL('image/jpeg',0.85),'JPEG',0,0,210,297,undefined,'FAST');}
+  host.remove();
+  const name=`${(EX.short||EX.name).replace(/\s/g,'')}_${SL(o.title).replace(/[\\/:*?"<>|\s]+/g,'_')}_시험지.pdf`;
+  const blob=pdf.output('blob');
+  let dl=null; try{if(window.claude&&window.claude.use)dl=await window.claude.use('downloads');}catch(_){}
+  if(dl){try{await dl.save({filename:name,data:blob});msg(`저장했어요 (${pages.length}쪽). 다운로드 폴더(폰은 파일 앱)에서 열면 돼요.`);}
+    catch(e){msg(e&&e.code==='declined'?'저장을 취소했어요.':'여기서는 저장이 안 돼요. 잠시 뒤 다시 눌러보세요.');}}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);msg(`PDF를 내려받았어요 (${pages.length}쪽).`);}
+}
 function renderHome(){
   const c=store.cur; // null here since tab home with cur => still allow resume
   const st=subjStats();
@@ -295,6 +364,7 @@ function renderHome(){
     h+=`<div class="sec"><div class="panel resume confirm"><b>풀던 시험이 있어요 · ${esc(SL(cc.title))}</b><span class="hint">${ans}/${cc.ids.length}문항 답함${cc.limit?(remaining(cc)>0?` · 남은 시간 ${fmt(remaining(cc))}`:' · 제한 시간 끝남'):''}</span><div class="row"><button class="btn" id="goResume">이어서 풀기</button><button class="btn ghost" id="dropCur">그만두고 채점</button></div></div></div>`;
   }
   h+=p20HomeCard();
+  h+=plan7HomeCard();
   h+=`<div class="sec">${menuGrid()}</div>`;
   h+=progressBlock();
   h+=`<div class="sec"><div class="hero"><h1>이번엔 붙는다${dday()!==null&&dday()>=0?` <small class="hdd">시험까지 ${dday()?'D-'+dday():'D-DAY'}</small>`:''}</h1>
@@ -315,6 +385,7 @@ function renderHome(){
   app.innerHTML=h;
   bindPrev(); bindRand(); bindMenu(); bindProgress();
   const pg=$('#p20Go'); if(pg) pg.onclick=()=>{p20Open=null;openView('p20');};
+  const p7=$('#p7Go'); if(p7) p7.onclick=()=>{openView('plan7');window.scrollTo(0,0);};
   app.querySelectorAll('#qvSeg button').forEach(b=>b.onclick=()=>{store.pref.qview=b.dataset.v;save();renderHome();});
   app.querySelectorAll('#cbSeg button').forEach(b=>b.onclick=()=>{store.pref.cbtStyle=b.dataset.v;save();renderHome();});
   app.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{store.pref.mode=b.dataset.v;store.pref.instant=b.dataset.v==='instant';save();renderHome();});
@@ -1011,10 +1082,11 @@ function renderRec(){
     h+=`<div class="panel scroll-x"><table class="hist"><tr><th>시험</th>${SN.map(s=>`<th>${s}과목</th>`).join('')}<th>${AVGN}</th><th>결과</th></tr>${store.hist.map((r,i)=>`<tr data-h="${i}" style="cursor:pointer"><td>${esc(SL(r.title))}${r.kind==='practice'?' <small class="muted">연습</small>':''}</td>${r.sub.map((x,k)=>`<td class="${isFail(x,k+1)?'no':''}">${x===null?'-':x}</td>`).join('')}<td><b>${r.avg}</b></td><td class=\"${isPart(r)?'':(r.pass?'ok':'no')}\">${PL(r)}</td></tr>`).join('')}</table></div><p class="hint">줄을 누르면 그 시험의 틀린 문제를 볼 수 있어요.</p>`;
   }
   h+=`</div>
+  ${adminBox()}
   <div class="sec"><button class="btn ghost" id="reset">모의고사 기록·오답노트 지우기</button><p class="hint">실제 시험 점수는 지워지지 않아요. 기록은 이 기기의 브라우저에만 저장돼요. 휴대폰과 컴퓨터 기록은 따로예요.</p></div>`;
   app.innerHTML=h;
   app.querySelectorAll('[data-h]').forEach(tr=>tr.onclick=()=>showResult(store.hist[+tr.dataset.h]));
-  bindDday(()=>renderRec()); $('#goCustom').onclick=()=>openView('custom');
+  bindDday(()=>renderRec()); $('#goCustom').onclick=()=>openView('custom'); bindAdminBox();
   bindRealForm('rv',()=>{renderRec();});
   app.querySelectorAll('[data-rdel]').forEach(b=>b.onclick=()=>confirmBox('이 시험 점수를 지울까요?',()=>{realList().splice(+b.dataset.rdel,1);save();renderRec();}));
   $('#reset').onclick=()=>confirmBox('푼 기록과 오답노트를 모두 지울까요? 되돌릴 수 없어요.',()=>{store={ans:{},hist:[],cur:null,pref:store.pref,prev:null,real:store.real||[],rand:store.rand||[],saved:store.saved||{}};save();render();});
@@ -1074,6 +1146,98 @@ function subTop(title){return topbar()+`<div class="subhead"><button class="icon
 function bindBack(){const b=$('#vBack'); if(b) b.onclick=()=>{view=null;render();window.scrollTo(0,0);};}
 
 /* 홈 메뉴 */
+/* ---------- 관리자 전용 7일 합격 계획표 (HAE) ----------
+   관리자 계정으로 인증했을 때만 보여요. 혼자 쓰는 앱: [기록] 탭 맨 아래 관리자 코드 / 패스메이트: 관리자 계정(이메일 인증).
+   지금은 컴활 1급만 있어요: 하루 1시간 × 7일, 목표 1과목 14 + 2과목 11 + 3과목 11 = 36문제. */
+function isAdm(){if(window.PM_SOLO) return !!(store.pref&&store.pref.admin); try{return !!(window.PM_ADMIN&&window.PM_ADMIN());}catch(e){return false;}}
+const P7_TIPS1=['긴 VBA·SQL 코드 문제와 계산 문제는 일단 넘기고, 아는 것부터 다 푼 뒤에 돌아오기',
+   '"옳지 않은 것" 문제는 보기마다 O/X — 벼락치기에서 빨간 줄로 고쳐진 부분이 시험에 나오는 함정',
+   '6일째 모의고사에서 8개 미만인 과목이 있으면 7일째는 그 과목 벼락치기만',
+   '시간 없을 땐 풀지 말고 "질문 → 정답 → 틀린 보기 왜 틀렸는지"만 빠르게 읽기'];
+const PLAN7={c1:[
+ {id:'c1',name:'1급 필기',sub:'하루 1시간 × 7일 · 60문제 60분',goal:'60문제 중 36개 (과목마다 8개 이상)',target:{1:14,2:11,3:11},
+  days:[
+   {t:'1과목 컴퓨터 일반',d:'외우면 바로 점수 나는 과목 — 여기서 많이 따요',do:[['sum',1,'핵심요약 1과목 ★만',15],['cram',1,'벼락치기 1과목 (정답 보면서 읽기)',35],['saved',0,'헷갈린 문제 저장해 두기',10]]},
+   {t:'2과목 엑셀 ① 함수·수식',d:'VLOOKUP·INDEX·MATCH, 배열 수식, 날짜 함수, 표시 형식',do:[['sum',2,'핵심요약 2과목 함수 ★',15],['cram',2,'벼락치기 2과목',45]]},
+   {t:'2과목 엑셀 ② 데이터·차트·매크로',d:'고급 필터·조건부 서식·정렬, 피벗·목표값 찾기·시나리오, 차트, 매크로·인쇄',do:[['sum',2,'핵심요약 2과목 나머지 ★',15],['cram',2,'벼락치기 2과목 이어서',45]]},
+   {t:'3과목 액세스 ① DB 이론',d:'키, 무결성, 정규화, SQL(SELECT·UPDATE·DELETE)',do:[['sum',3,'핵심요약 3과목 DB 이론 ★',15],['cram',3,'벼락치기 3과목',45]]},
+   {t:'3과목 액세스 ② 개체',d:'테이블 속성, 쿼리, 폼·보고서, 매크로',do:[['sum',3,'핵심요약 3과목 개체 ★',15],['cram',3,'벼락치기 3과목 이어서',45]]},
+   {t:'실전 리허설',d:'랜덤 실전 모의고사 1회를 시험처럼 — 점수는 기록 탭에 남아요',do:[['mock',0,'랜덤 실전 모의고사 · CBT 시험모드 60분',60]]},
+   {t:'마무리',d:'6일째 틀린 것 + 1과목 ★ 한 번 더',do:[['notes',0,'오답노트 — 6일째 틀린 것',30],['sum',1,'1과목 ★ 다시',15],['cramMine',0,'벼락치기 · 내가 틀린 문제',15]]}],
+  tips:P7_TIPS1},
+ {id:'c2',name:'2급 필기',sub:'하루 1시간 × 7일 · 40문제 40분 · 액세스 없음',goal:'40문제 중 24개 (과목마다 8개 이상)',target:{1:13,2:11},
+  note:'2급 필기는 1과목 컴퓨터 일반 + 2과목 스프레드시트, 이 앱의 1·2과목과 범위가 거의 같아요. 3과목(액세스)은 안 해도 돼요.',
+  days:[
+   {t:'1과목 ① 하드웨어·운영체제',d:'하드웨어, 운영체제, Windows 설정·바로 가기 키',do:[['sum',1,'핵심요약 1과목 ★ (하드웨어·운영체제·Windows)',15],['cram',1,'벼락치기 1과목',45]]},
+   {t:'1과목 ② 네트워크·보안·멀티미디어',d:'인터넷·네트워크, 정보 보안, 멀티미디어',do:[['sum',1,'핵심요약 1과목 ★ (네트워크·보안·멀티미디어)',15],['cram',1,'벼락치기 1과목 이어서',45]]},
+   {t:'엑셀 ① 입력·서식·참조',d:'데이터 입력, 셀 서식·표시 형식, 참조($), 수식 오류(#N/A 등)',do:[['sum',2,'핵심요약 2과목 ★ (입력·서식·참조)',15],['cram',2,'벼락치기 2과목',45]]},
+   {t:'엑셀 ② 기본 함수',d:'SUM·AVERAGE·IF·COUNTIF·SUMIF·VLOOKUP·LEFT/MID/RIGHT·날짜 함수·ROUND',do:[['sum',2,'핵심요약 2과목 함수 ★',15],['cram',2,'벼락치기 2과목 이어서',45]]},
+   {t:'엑셀 ③ 데이터·차트·인쇄',d:'정렬·필터(고급 필터)·부분합·피벗·목표값 찾기·시나리오, 차트, 인쇄, 매크로 기초',do:[['sum',2,'핵심요약 2과목 나머지 ★',15],['cram',2,'벼락치기 2과목 이어서',45]]},
+   {t:'실전 연습 (2급 형식)',d:'1·2과목에서 20문제씩 뽑은 40문제를 40분 안에 — 점수는 기록 탭에 남아요',do:[['mock2',0,'2급 실전 연습 · 40문제 40분 (CBT)',40],['notes',0,'방금 틀린 것 오답노트로 훑기',20]]},
+   {t:'마무리',d:'6일째 틀린 것 + 1과목 ★ 한 번 더',do:[['notes',0,'오답노트 — 6일째 틀린 것',30],['sum',1,'1과목 ★ 다시',15],['cramMine',0,'벼락치기 · 내가 틀린 문제',15]]}],
+  tips:['40분에 40문제 — 한 문제 1분. 계산 문제는 일단 넘기고 아는 것부터',
+   '이 앱 2과목에 섞인 긴 VBA 코드·배열 수식·재무 함수(PMT·FV 등)는 2급엔 거의 안 나와요 — 보이면 넘기고 기본 함수에 시간 쓰기',
+   '"옳지 않은 것" 문제는 보기마다 O/X',
+   '6일째 연습에서 8개 미만인 과목이 있으면 7일째는 그 과목 벼락치기만']}]};
+function p7Root(){const R=store.pref.p7=store.pref.p7||{}; if(!R.plans){const old={start:R.start,done:R.done||{}}; for(const k of Object.keys(R)) delete R[k]; R.plans={}; if(old.start||Object.keys(old.done).length) R.plans.c1=old;} return R;}
+PLAN7.c2=PLAN7.c1.filter(p=>p.id==='c2'); // 컴활 2급 공부 화면에서는 2급 계획표만
+function p7Plans(){return PLAN7[EX.key]||[];}
+function p7Plan(){const R=p7Root(),L=p7Plans(); return L.find(x=>x.id===R.sel)||L[0];}
+function p7(id){const R=p7Root(); id=id||p7Plan().id; const P=R.plans[id]=R.plans[id]||{}; P.done=P.done||{}; return P;}
+function p7Dates(id){const P=p7(id); const st=P.start||todayStr(); const b=new Date(st+'T00:00'); return p7Plan().days.map((_,i)=>{const d=new Date(b);d.setDate(b.getDate()+i);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');});}
+function p7Today(){const ds=p7Dates(),t=todayStr(); const i=ds.indexOf(t); return i>=0?i:(t<ds[0]?0:ds.length-1);}
+function plan7HomeCard(){
+  if(!p7Plans().length||!isAdm()) return '';
+  const L=p7Plan(), P=p7(), n=Object.keys(P.done).filter(k=>P.done[k]).length;
+  const i=p7Today(), dd=L.days[i];
+  return `<div class="sec"><button class="p20card p7card" id="p7Go"><div class="p20-h"><b>7일 합격 계획표 · ${esc(L.name)} <span class="p7adm">관리자</span></b><span class="tabnum">${n}/7일</span></div>
+  <div class="p20-bar"><i style="width:${n/7*100}%"></i></div>
+  ${P.start?`<span class="p20-next">${P.done[i]?'오늘 할 일 끝! ✓':`오늘 (${i+1}일째): ${esc(dd.t)}`}</span><span class="p20-sub">${esc(L.sub)} · 목표 ${esc(L.goal)}</span>`:`<span class="p20-next">${esc(L.sub)}</span><span class="p20-sub">시작하는 날을 정하면 날짜별로 할 일을 보여 줘요${p7Plans().length>1?' · 계획표 안에서 1급/2급 바꾸기':''}</span>`}
+  <span class="p20-cta">${P.start?'계획표 보기':'시작하기'} →</span></button></div>`;
+}
+/* 2급 형식 실전 연습: 1·2과목에서 20문제씩 (안 푼 문제 → 틀린 문제 먼저), 40분 */
+function mock2Ids(){ return [1,2].flatMap(s=>{const P=Q.filter(q=>q.s===s&&!q.ob); const un=shuffle(P.filter(q=>!store.ans[q.id])), wr=shuffle(P.filter(q=>store.ans[q.id]&&store.ans[q.id].last==='w')), rest=shuffle(P.filter(q=>store.ans[q.id]&&store.ans[q.id].last!=='w')); const seen=new Set(), out=[]; for(const q of un.concat(wr,rest)){const k=qKey(q); if(seen.has(k)) continue; seen.add(k); out.push(q.id); if(out.length===20) break;} return out;}); }
+function renderPlan7(){
+  const L=p7Plan(); if(!L||!isAdm()){view=null;return renderHome();}
+  const R=p7Root(), P=p7(), ds=p7Dates(), ti=p7Today(), t=todayStr();
+  const wd=d=>'일월화수목금토'[new Date(d+'T00:00').getDay()];
+  const tg=Object.keys(L.target).map(Number);
+  let h=subTop('7일 합격 계획표')+(p7Plans().length>1?`<div class="seg p7seg" id="p7Sel">${p7Plans().map(x=>`<button data-v="${x.id}" class="${x.id===L.id?'on':''}">${esc(x.name)}</button>`).join('')}</div>`:'')+
+  `<div class="sec"><div class="panel confirm p7top"><b>${esc(L.name)} · ${esc(L.sub)}</b>
+  <span class="hint">목표 ${esc(L.goal)} — ${tg.map(s=>`${s}과목 <b>${L.target[s]}</b>`).join(' + ')} = <b>${tg.reduce((a,s)=>a+L.target[s],0)}</b>개. 1과목에서 많이 따고, 나머지는 과락(8개 미만)만 피하면서 조금 더 얹어요.</span>
+  ${L.note?`<span class="hint">${esc(L.note)}</span>`:''}
+  <label class="p7start">시작하는 날 <input type="date" id="p7Date" value="${P.start||t}"></label>
+  ${P.start?'':'<button class="btn" id="p7Begin">오늘부터 시작</button>'}</div></div><div class="sec p7days">`;
+  L.days.forEach((dy,i)=>{const done=!!P.done[i], today=P.start&&i===ti&&ds[i]===t;
+    h+=`<div class="panel p7day ${done?'done':''} ${today?'today':''}"><div class="p7h"><span class="p7n">${i+1}일</span><div><b>${esc(dy.t)}</b><span class="hint">${P.start?`${+ds[i].slice(5,7)}/${+ds[i].slice(8)}(${wd(ds[i])}) · `:''}${esc(dy.d)}</span></div>${today?'<span class="p7tag">오늘</span>':''}</div>
+    <ul class="p7do">${dy.do.map(([k,sub,lab,min])=>`<li><button class="p7go" data-k="${k}" data-s="${sub}"><span>${esc(lab)}</span><em class="tabnum">${min}분</em><i>→</i></button></li>`).join('')}</ul>
+    <button class="btn ${done?'ghost':''} p7chk" data-d="${i}">${done?'✓ 했어요 (누르면 취소)':'오늘 할 일 다 했어요'}</button></div>`;});
+  h+=`</div><div class="sec"><div class="panel confirm"><b>시험장 요령</b><ul class="p7tips">${L.tips.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></div>`;
+  app.innerHTML=h;
+  $('#vBack').onclick=()=>{view=null;render();window.scrollTo(0,0);};
+  app.querySelectorAll('#p7Sel button').forEach(b=>b.onclick=()=>{R.sel=b.dataset.v;save();renderPlan7();});
+  const di=$('#p7Date'); di.onchange=()=>{if(di.value){P.start=di.value;save();renderPlan7();}};
+  const bg=$('#p7Begin'); if(bg) bg.onclick=()=>{P.start=t;save();renderPlan7();};
+  app.querySelectorAll('.p7chk').forEach(b=>b.onclick=()=>{const i=+b.dataset.d; if(!P.start)P.start=t; P.done[i]=!P.done[i]; if(!P.done[i])delete P.done[i]; save(); renderPlan7();});
+  const fresh=f=>{ if(store.cur) return confirmBox('풀던 시험이 사라져요. 새로 시작할까요?',()=>{store.cur=null;f();}); f(); };
+  app.querySelectorAll('.p7go').forEach(b=>b.onclick=()=>{const k=b.dataset.k, sub=+b.dataset.s; if(!P.start){P.start=t;save();}
+    if(k==='sum'){sumSubj=sub||1;sumQ='';sumHot=true;tab='sum';view=null;render();}
+    else if(k==='cram'||k==='cramMine'){cramSet=null;cramSec=null;cramSrc='all';cramSubj=sub;cramMine=k==='cramMine';cramOrder=null;cramShown=20;tab='cram';view=null;render();}
+    else if(k==='notes'){tab='notes';view=null;render();}
+    else if(k==='saved'){openView('saved');}
+    else if(k==='mock'){ return fresh(()=>{const r=makeRandom(rsrc());startExam({title:r.t,ids:r.ids});}); }
+    else if(k==='mock2'){ return fresh(()=>startSession({title:'2급 실전 연습 (1·2과목 40문제)',ids:mock2Ids(),instant:false,cbt:true,limit:40*60,kind:'practice'})); }
+    window.scrollTo(0,0);});
+}
+/* [기록] 탭 맨 아래 관리자 인증 (혼자 쓰는 앱만 — 패스메이트는 계정 화면에서) */
+function adminBox(){ const SO=window.PM_SOLO; if(!SO||!SO.adminTry) return '';
+  return isAdm()?`<div class="sec"><div class="panel admbox"><b>★ 관리자 인증됨</b><span class="hint">관리자 전용 메뉴(7일 합격 계획표)가 홈에 보여요.</span><button class="btn ghost" id="admOff">관리자 인증 풀기</button></div></div>`
+  :`<div class="sec"><div class="panel admbox"><b>관리자 인증</b><span class="hint">관리자 코드를 넣으면 관리자 전용 메뉴가 열려요.</span><form id="admF" class="admf" autocomplete="off"><input id="admIn" type="password" placeholder="관리자 코드" aria-label="관리자 코드" autocapitalize="off" spellcheck="false"><button class="btn" type="submit">인증</button></form><span class="lk-err" id="admErr"></span></div></div>`; }
+function bindAdminBox(){ const SO=window.PM_SOLO; if(!SO||!SO.adminTry) return;
+  const f=$('#admF'); if(f) f.onsubmit=e=>{e.preventDefault(); const v=$('#admIn').value; if(SO.adminTry(v)){ store.pref.admin=1; delete store.pref.adminOff; save(); toastMsg('관리자로 인증됐어요 · 홈에 7일 합격 계획표가 생겼어요'); renderRec(); } else { $('#admErr').textContent='코드가 달라요.'; } };
+  const o=$('#admOff'); if(o) o.onclick=()=>{ delete store.pref.admin; store.pref.adminOff=1; save(); try{ if(window.PM_SOLO&&window.PM_SOLO.adminOff) window.PM_SOLO.adminOff(); }catch(e){} renderRec(); };
+}
+function toastMsg(t){ const d=document.createElement('div'); d.className='p7toast'; d.textContent=t; ROOT.appendChild(d); setTimeout(()=>d.remove(),2600); }
 /* ---------- 20시간 합격 코스 (HAE) ----------
    어느 자격증이든 같은 방식으로 자동으로 짜요.
    1) 진단 20문제로 과목별 실력 재기 → 제일 약한(과락 위험) 과목부터 순서 정하기
@@ -1149,11 +1313,126 @@ function predHTML(pr,compact){
   <div class="pr-sum"><span>예상 ${P20PTS?'점수':'평균'} <b class="tabnum">${pr.score}점</b></span>${pr.pass?'<span class="ok">합격권</span>':`<span class="bad">${pr.fail.length?pr.fail.map(s=>s+'과목').join('·')+' 과락 위험':''}${pr.fail.length&&pr.need?' · ':''}${pr.need?pr.need+'문제 더':''}</span>`}</div></div>`;
 }
 function p20Weak(){ const o=p20Order(); return NS>1?o[0]:0; }
+/* ---------- 시험 계획 (HAE) ----------
+   상시 시험(컴활 1급): 결제(접수)일부터 가장 빠른 시험은 lead일 뒤 → 남은 코스 시간 · 하루 공부 시간으로 시험일·결제 마감일 계산
+   정해진 날 시험(기사·ADsP·한능검): 다음 시험일(패스메이트 일정표)이나 직접 고른 날까지 하루에 몇 시간 해야 하는지 계산
+   계획을 정하면 그 날이 D-day로도 저장돼요. 날짜별 할 일은 20시간 코스 단계를 순서대로 나눠요. */
+const P20_CERT={c1:'comp1',c2:'comp2',ar:'arch',ad:'adsp',kh:'khist'}[EX.key]||EX.key;
+const P20_ANY=EX.anytime||({c1:{lead:4,org:'대한상공회의소',url:'https://license.korcham.net'},c2:{lead:4,org:'대한상공회의소',url:'https://license.korcham.net'}})[EX.key]||null;
+const WD='일월화수목금토';
+function dAdd(k,n){const d=new Date(k+'T00:00:00'); d.setDate(d.getDate()+n); return dayKey(d.getTime());}
+function dDiff(a,b){return Math.round((new Date(a+'T00:00:00')-new Date(b+'T00:00:00'))/864e5);}
+function dTxt(k){const d=new Date(k+'T00:00:00'); return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`;}
+function planState(){ const P=p20(); if(!P.plan) P.plan={daily:2,date:null}; return P.plan; }
+function nextExams(){ // 패스메이트 일정표에서 앞으로 볼 수 있는 필기 시험
+  const C=window.PM_CATALOG, T=dayKey(); if(!C||!C.SCHEDULE) return [];
+  return C.SCHEDULE.filter(e=>e.certs&&e.certs.includes(P20_CERT)&&!e.always&&!/실기/.test(e.title))
+    .map(e=>{ let d=e.exam?e.exam[0]:null; // 예상 일정은 시험 달(examText)의 1일로 — 공고가 나면 직접 고치기
+      if(!d&&e.est){ const m=String(e.examText||'').match(/(\d{4})년\s*(\d{1,2})/); d=m?`${m[1]}-${String(m[2]).padStart(2,'0')}-01`:e.sortDate; }
+      return {t:e.title,d,d2:e.exam?e.exam[1]:null,reg:e.reg||null,est:!!e.est,et:e.examText||''}; })
+    .filter(e=>e.d&&(e.d2||e.d)>=T).sort((a,b)=>a.d<b.d?-1:1).slice(0,4);
+}
+/* 요일별 공부: wd[일~토] = 1(공부) · 0.5(조금만) · 0(쉬는 날). 시험일은 '공부' 요일로 잡아요 */
+function planWd(){ const S=planState(); if(!Array.isArray(S.wd)||S.wd.length!==7) S.wd=[1,1,1,1,1,1,1]; return S.wd; }
+function wOf(k){ return planWd()[new Date(k+'T00:00:00').getDay()]; }
+function wdNames(){ const W=planWd(), o=[1,2,3,4,5,6,0]; return o.filter(i=>W[i]>0).map(i=>WD[i]+(W[i]<1?'½':'')).join('·'); }
+function capSum(a,b){ let n=0; for(let k=a;k<b;k=dAdd(k,1)) n+=wOf(k); return n; } // a ≤ 날짜 < b 의 공부 가능 일수(절반은 0.5)
+function finishFrom(T,R,per){ if(!R) return T; if(!planWd().some(x=>x>0)) return null; let k=T, cum=0, g=0; while(g++<800){ cum+=per*wOf(k); if(cum>=R-0.01) return k; k=dAdd(k,1); } return null; }
+function nextFull(k){ for(let g=0;g<21;g++){ if(wOf(k)>=1) return k; k=dAdd(k,1); } return k; }
+function planCalc(){
+  const S=planState(), T=dayKey(), d=Math.max(0.5,+S.daily||2), R=Math.max(0,Math.round((20-p20Hours())*2)/2);
+  const out={T,d,R,any:!!P20_ANY,noDays:!planWd().some(x=>x>0)};
+  if(P20_ANY){
+    const lead=P20_ANY.lead||4, earliest=dAdd(T,lead);
+    out.earliest=earliest; out.lead=lead;
+    if(S.date&&S.date>=T){ out.exam=S.date; out.mine=true; }
+    else { const f=finishFrom(T,R,d)||T; let e=dAdd(f,1); if(e<earliest) e=earliest; out.exam=nextFull(e); } // 공부가 끝난 다음 '공부' 요일, 가장 빠른 날보다 앞일 수 없음
+    out.payBy=dAdd(out.exam,-lead);
+  } else {
+    const L=nextExams(); out.list=L;
+    out.exam=S.date&&S.date>=T?S.date:(L[0]?L[0].d:null); out.mine=!!S.date;
+    const hit=L.find(x=>x.d===out.exam); out.reg=hit&&hit.reg; out.est=hit&&hit.est; out.title=hit&&hit.t;
+  }
+  if(out.exam){ out.days=Math.max(0,dDiff(out.exam,T)); const W=capSum(T,out.exam); out.cap=W;
+    out.min=W?Math.ceil(R/W*2)/2:R; out.use=(P20_ANY&&!out.mine)?d:Math.max(d,out.min); out.short=out.min>d&&(out.mine||!P20_ANY);
+    out.finish=finishFrom(T,R,out.use)||T; out.offExam=wOf(out.exam)<1; }
+  return out;
+}
+function planDays(c){ // 오늘부터 시험 전날까지 날짜별 할 일 (쉬는 날 포함)
+  if(!c.exam) return [];
+  const left=p20List().filter(st=>!p20Done(st)).map(st=>({t:st.t,h:st.h})), days=[]; let i=0, carry=0;
+  const n=Math.max(1,c.days), base=c.use||c.d;
+  for(let k=0;k<n;k++){ const dk=dAdd(c.T,k), w=wOf(dk), day={d:dk,items:[],h:base*w,rest:w===0}; let room=base*w;
+    if(day.rest){ day.items.push('쉬는 날'); days.push(day); continue; }
+    while(room>0.01&&i<left.length){ const take=Math.min(room,left[i].h-carry); if(take<=0.01){i++;carry=0;continue;} day.items.push(left[i].t+(carry>0.01?' (이어서)':take<left[i].h-0.01?' (시작)':'')); carry+=take; room-=take; if(carry>=left[i].h-0.01){i++;carry=0;} }
+    if(!day.items.length) day.items.push(k===n-1?'가볍게 오답노트 훑기 · 일찍 자기':'복습: 틀린 문제 다시 풀기 · 실전 리허설 한 번 더');
+    days.push(day); }
+  return days;
+}
+function icsFile(c,days){
+  const z=k=>k.replace(/-/g,''), ev=(k,s,desc)=>`BEGIN:VEVENT\r\nUID:${z(k)}-${Math.random().toString(36).slice(2,9)}@passmate\r\nDTSTAMP:${z(c.T)}T000000Z\r\nDTSTART;VALUE=DATE:${z(k)}\r\nDTEND;VALUE=DATE:${z(dAdd(k,1))}\r\nSUMMARY:${s}\r\n${desc?'DESCRIPTION:'+desc.replace(/\n/g,'\\n')+'\r\n':''}END:VEVENT\r\n`;
+  let s='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//HAE//PassMate//KO\r\nCALSCALE:GREGORIAN\r\n';
+  if(c.any) s+=ev(c.payBy,`${EX.short} 시험 결제 마감 (시험 ${c.lead}일 전)`,`${P20_ANY.org||''}에서 ${dTxt(c.exam)} 시험 접수·결제`);
+  s+=ev(c.exam,`${EX.short} 필기 시험`,'');
+  days.filter(x=>!x.rest).forEach(x=>{ s+=ev(x.d,`${EX.short} 공부 ${Math.round(x.h*10)/10}시간`,x.items.join('\n')); });
+  return s+'END:VCALENDAR\r\n';
+}
+async function saveIcs(c,days,btn){
+  const name=`${EX.short.replace(/\s/g,'')}_시험계획.ics`, blob=new Blob([icsFile(c,days)],{type:'text/calendar'});
+  let dl=null; try{ if(window.claude&&window.claude.use) dl=await window.claude.use('downloads'); }catch(e){}
+  if(dl){ try{ await dl.save({filename:name,data:blob}); btn.textContent='저장했어요 ✓'; return; }catch(e){} }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); btn.textContent='내려받았어요 ✓';
+}
+function planNote(c){ // 고른 시험일에 맞춘 한 줄 안내
+  if(c.noDays) return '⚠️ 공부하는 요일이 하나도 없어요. 위에서 공부할 요일을 골라 주세요.';
+  if(!c.R) return '코스는 다 끝났어요. 시험 전까지 틀린 문제 복습과 실전 리허설만 하면 돼요.';
+  if(c.short) return `⚠️ 하루 ${c.d}시간으론 시험 전날까지 못 끝내요. 하루 <b>${c.min}시간</b>으로 계산했어요${c.min>5?' — 너무 빡빡하면 시험일을 뒤로 잡아 보세요':''}.`;
+  return `${wdNames()}에 하루 ${c.d}시간씩 하면 ${dTxt(c.finish)}에 코스가 끝나요.${c.finish<dAdd(c.exam,-1)?' 남은 날은 틀린 문제 복습·실전 리허설로 채웠어요.':''}${c.offExam?' (고른 시험일은 쉬는 요일이에요. 그날 시험 보러 갈 수 있는지 확인하세요)':''}`;
+}
+function planCardHTML(){
+  const S=planState(), c=planCalc();
+  let h=`<div class="sec"><div class="panel confirm p20plan"><b>시험 계획</b>`;
+  h+=`<div class="pl-row"><span>하루 공부</span><div class="seg pl-seg">${[1,2,3,4,6].map(n=>`<button class="${+S.daily===n?'on':''}" data-daily="${n}">${n}시간</button>`).join('')}</div></div>`;
+  const W=planWd(); h+=`<div class="pl-row"><span>공부하는 날</span><div class="pl-wd">${[1,2,3,4,5,6,0].map(i=>`<button class="${W[i]>=1?'on':W[i]>0?'half':'off'}" data-wd="${i}" aria-label="${WD[i]}요일 ${W[i]>=1?'공부':W[i]>0?'조금만':'쉬는 날'}">${WD[i]}${W[i]>0&&W[i]<1?'<small>½</small>':''}</button>`).join('')}</div></div><p class="hint pl-wdh">누를 때마다 공부 → 조금만(절반) → 쉬는 날. 쉬는 날에는 공부도 시험도 안 잡아요.</p>`;
+  if(c.any){
+    h+=`<div class="pl-row"><span>시험일</span><div class="pl-date"><input type="date" id="plDate" min="${c.earliest}" value="${esc(S.date||'')}"><button class="btn ghost sm" id="plAuto" ${S.date?'':'disabled'}>자동</button></div></div>`;
+    h+=`<div class="pl-big"><div><span>결제 마감</span><b>${dTxt(c.payBy)}</b><small>${c.payBy<=c.T?'오늘 결제해야 해요':'이날까지 접수·결제'}</small></div><div><span>시험</span><b>${dTxt(c.exam)}</b><small>D-${c.days}</small></div><div><span>하루에</span><b>${c.use}시간</b><small>남은 코스 ${c.R}시간</small></div></div>`;
+    h+=`<p class="hint">${esc(P20_ANY.org||'')} 상시 시험은 <b>결제한 날부터 ${c.lead}일 뒤</b>가 가장 빠른 시험일이에요 (오늘 결제하면 ${dTxt(c.earliest)}부터). ${c.mine||c.noDays?planNote(c):`${wdNames()}에 하루 ${c.d}시간씩 하면 ${dTxt(c.finish)}에 코스가 끝나서, 그다음 공부하는 요일(${dTxt(c.exam)})을 시험일로 잡았어요.`} 인기 시험장은 빨리 차니 날짜를 정했으면 결제는 미리 해 두세요.</p>`;
+    if(P20_ANY.url) h+=`<a class="calcgo" href="${P20_ANY.url}" target="_blank" rel="noopener"><b>시험 접수하러 가기</b><span>${esc(P20_ANY.org||'')} · 날짜와 시험장 고르기</span><i aria-hidden="true">→</i></a>`;
+  } else {
+    const L=c.list||[];
+    h+=`<div class="pl-row"><span>시험일</span><div class="pl-date">${L.length?`<select id="plPick"><option value="">직접 고르기</option>${L.map(x=>`<option value="${x.d}" ${c.exam===x.d&&!(S.date&&!L.some(y=>y.d===S.date))?'selected':''}>${esc(x.t)} · ${x.est?esc(x.et||dTxt(x.d)):dTxt(x.d)}</option>`).join('')}</select>`:''}<input type="date" id="plDate" min="${c.T}" value="${esc(S.date||'')}"></div></div>`;
+    if(c.exam) h+=`<div class="pl-big"><div><span>시험</span><b>${dTxt(c.exam)}</b><small>D-${c.days}${c.est?' · 예상':''}</small></div><div><span>하루에</span><b>${c.use}시간</b><small>남은 코스 ${c.R}시간</small></div><div><span>접수</span><b>${c.reg?dTxt(c.reg[0]):'-'}</b><small>${c.reg?'~ '+dTxt(c.reg[1]):'공고 확인'}</small></div></div>
+      <p class="hint">${planNote(c)}${c.est?' 예상 일정이라 공고가 나면 날짜를 다시 확인하세요.':''}</p>`;
+    else h+=`<p class="hint">시험일을 고르면 하루에 몇 시간 해야 하는지 계산해 줘요.</p>`;
+  }
+  const days=planDays(c);
+  if(days.length){
+    const row=x=>`<li class="${x.rest?'rest':''}"><b>${dTxt(x.d)}</b><span>${x.rest?'쉬는 날':`<em>${Math.round(x.h*10)/10}시간</em> `+x.items.map(esc).join(' · ')}</span></li>`;
+    const exRow=`<li class="ex"><b>${dTxt(c.exam)}</b><span>🎯 시험</span></li>`;
+    if(days.length>7) h+=`<ol class="pl-days">${days.slice(0,7).map(row).join('')}</ol><details class="pl-more"><summary>남은 ${days.length-7}일 할 일 더 보기</summary><ol class="pl-days">${days.slice(7).map(row).join('')}</ol></details><ol class="pl-days">${exRow}</ol>`;
+    else h+=`<ol class="pl-days">${days.map(row).join('')}${exRow}</ol>`;
+    h+=`<div class="row"><button class="btn ghost" id="plIcs">📅 내 캘린더에 넣기 (.ics)</button></div>`;
+  }
+  return h+`</div></div>`;
+}
+function bindPlan(re){
+  const S=planState(), c=planCalc();
+  app.querySelectorAll('[data-daily]').forEach(b=>b.onclick=()=>{S.daily=+b.dataset.daily; save(); re();});
+  app.querySelectorAll('[data-wd]').forEach(b=>b.onclick=()=>{const W=planWd(), i=+b.dataset.wd; W[i]=W[i]>=1?0.5:W[i]>0?0:1; save(); re();});
+  const setDate=v=>{S.date=v||null; const cc=planCalc(); store.pref.examDate=cc.exam||store.pref.examDate||null; save(); re();};
+  const di=$('#plDate'); if(di) di.onchange=()=>setDate(di.value);
+  const pk=$('#plPick'); if(pk) pk.onchange=()=>setDate(pk.value);
+  const au=$('#plAuto'); if(au) au.onclick=()=>setDate(null);
+  const ic=$('#plIcs'); if(ic) ic.onclick=()=>saveIcs(c,planDays(c),ic);
+}
+
 function p20HomeCard(){
   const nx=p20Next(), hrs=p20Hours(), pr=predict(), P=p20();
   return `<div class="sec"><button class="p20card" id="p20Go"><div class="p20-h"><b>20시간 합격 코스</b><span class="tabnum">${hrs}/20시간</span></div>
   <div class="p20-bar"><i style="width:${Math.min(100,hrs/20*100)}%"></i></div>
   <span class="p20-next">${nx?`다음: ${esc(nx.t)}`:'코스 완주! 실전 리허설을 한 번 더 풀어 보세요'}</span>
+  ${P.plan&&(P.plan.date||P20_ANY)?(()=>{const c=planCalc(); return c.exam?`<span class="p20-sub tabnum">📅 ${c.any?`결제 ${dTxt(c.payBy)}까지 · `:''}시험 ${dTxt(c.exam)} · ${wdNames()} ${c.use}시간</span>`:'';})():''}
   ${pr.seen?predHTML(pr,true):`<span class="p20-sub">${NS>1?'약한 과목 과락부터 막는 순서로 짜요':'자주 나온 시대·주제부터 짜요'} · 진단 테스트로 시작</span>`}
   <span class="p20-cta">${nx?(P.st[nx.id]?'이어서 하기':'시작하기'):'코스 보기'} →</span></button></div>`;
 }
@@ -1203,17 +1482,19 @@ function p20Record(c,res){
   res.p20={st:c.p20.st,k,p:Math.round(ok/n*100)};
 }
 let p20Open=null;
+function josa(w,a,b){ const c=String(w||'').trim().slice(-1).charCodeAt(0); if(c>=0xAC00&&c<=0xD7A3) return (c-0xAC00)%28?a:b; return /[0-9]$/.test(String(w).trim())?( /[136780]$/.test(String(w).trim())?a:b):b; } // 받침 있으면 '은', 없으면 '는'
 function renderP20(){
   const P=p20(), pr=predict(), nx=p20Next(), hrs=p20Hours(), L=p20List();
   if(p20Open==null) p20Open=nx?nx.id:null;
   const strat=NS>1
-    ?`${esc(EX.short)}는 <b>${P20_TOTN}문제 중 ${P20_TOT}개</b>만 맞히면 돼요. 단, 과목마다 <b>${SN.map(s=>PASSLINE[s]).join('·')}개</b> 이상 맞혀야 과락이 아니에요. 몇 문제 차이로 떨어지는 건 거의 다 <b>한 과목 과락</b> 때문이라, 제일 약한 과목부터 막고 기출에 자주 나온 단원만 골라(기출의 약 ${P20_COV}%가 여기서 나와요) 20시간에 끝내요. 고른 단원을 80% 맞히면 나머지는 반만 맞혀도 합격선이에요.`
-    :`${esc(EX.short)}는 <b>${P20_TOTN}문제 중 ${P20_TOT}개</b>(${Math.round(P20_RATE*100)}%) 이상이 목표예요${EX.key==='kh'?' (심화 1급 = 80점 이상, 60점이면 3급)':''}. 자주 나온 시대·주제만 골라(문제의 약 ${P20_COV}%) 20시간에 끝내요.`;
+    ?`${esc(EX.short)}${josa(EX.short,'은','는')} <b>${P20_TOTN}문제 중 ${P20_TOT}개</b>만 맞히면 돼요. 단, 과목마다 <b>${SN.map(s=>PASSLINE[s]).join('·')}개</b> 이상 맞혀야 과락이 아니에요. 몇 문제 차이로 떨어지는 건 거의 다 <b>한 과목 과락</b> 때문이라, 제일 약한 과목부터 막고 기출에 자주 나온 단원만 골라(기출의 약 ${P20_COV}%가 여기서 나와요) 20시간에 끝내요. 고른 단원을 80% 맞히면 나머지는 반만 맞혀도 합격선이에요.`
+    :`${esc(EX.short)}${josa(EX.short,'은','는')} <b>${P20_TOTN}문제 중 ${P20_TOT}개</b>(${Math.round(P20_RATE*100)}%) 이상이 목표예요${EX.key==='kh'?' (심화 1급 = 80점 이상, 60점이면 3급)':''}. 자주 나온 시대·주제만 골라(문제의 약 ${P20_COV}%) 20시간에 끝내요.`;
   const ord=p20Order();
   let h=subTop('20시간 합격 코스')+`<div class="sec"><div class="panel confirm p20top"><b>이번엔 몇 문제 차이로 떨어지지 않게</b>
   <span class="hint">${strat}</span>
   <div class="p20-bar big"><i style="width:${Math.min(100,hrs/20*100)}%"></i></div><span class="hint tabnum">코스 진행 ${hrs}/20시간 · 실제로 푼 시간 ${fmtH(P.time||0)}</span>
   ${NS>1?`<div class="p20weak"><span>제일 약한 과목</span><div class="seg">${SN.map(s=>`<button class="${p20Weak()===s?'on':''}" data-weak="${s}">${s}과목</button>`).join('')}</div></div><span class="hint">${P.first?'고른 과목을 제일 먼저 해요.':P.ord?'진단 결과로 약한 과목 순서를 정했어요. 직접 골라도 돼요.':'진단 테스트를 풀면 약한 과목 순서를 자동으로 정해요. 이미 알면 직접 골라도 돼요.'}</span>`:''}</div></div>
+  ${planCardHTML()}
   <div class="sec"><div class="panel confirm"><b>지금 실력이면 몇 점? (합격 예측)</b><span class="hint">${pr.seen?`푼 문제 ${pr.seen}개를 기출 출제 비율로 계산했어요. 빨간 선은 ${NS>1?'과락선':'합격선'}, 점선은 목표예요.`:'아직 푼 문제가 없어서 반반으로 가정했어요. 진단 테스트를 풀면 내 실력으로 바뀌어요.'}</span>${predHTML(pr)}</div></div>
   <div class="sec"><ol class="p20list">${L.map((st,i)=>{const r=P.st[st.id]||{}, done=p20Done(st), open=p20Open===st.id, cur=nx&&nx.id===st.id;
     const acc=st.secs?p20SecAcc(st.secs):null;
@@ -1239,6 +1520,7 @@ function renderP20(){
   else if(view.cards){ const st=p20Find(view.cards); h=subTop(`핵심 카드`)+`<div class="sec"><div class="panel confirm"><b>${esc(st.t)}</b><span class="hint">시험에 나오는 것만 모았어요. 다 읽었으면 아래 버튼으로 바로 기출 드릴을 풀어요.</span></div></div><div class="sec scards">${stageCards(st)}</div><div class="sec"><div class="row"><button class="btn" data-p20="${st.id}" data-k="drill">다 읽었어요 → 기출 드릴</button><button class="btn ghost" id="p20Back">코스로</button></div></div>`; }
   app.innerHTML=h; bindBack();
   if(view.cards){ const go=()=>{view={type:'p20'};render();window.scrollTo(0,0);}; const b=$('#vBack'); if(b) b.onclick=go; const pb=$('#p20Back'); if(pb) pb.onclick=go; }
+  bindPlan(()=>{const y=window.scrollY; renderP20(); window.scrollTo(0,y);});
   app.querySelectorAll('[data-weak]').forEach(b=>b.onclick=()=>{const s=+b.dataset.weak; P.first=P.first===s?null:s; save(); const y=window.scrollY; renderP20(); window.scrollTo(0,y);});
   app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{p20Open=p20Open===b.dataset.open?'':b.dataset.open;const y=window.scrollY;renderP20();window.scrollTo(0,y);});
   app.querySelectorAll('[data-p20]').forEach(b=>b.onclick=()=>{const st=p20Find(b.dataset.p20), k=b.dataset.k; if(!st) return;
