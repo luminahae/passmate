@@ -696,3 +696,13 @@ body.pre-login .topbar{ display: none; }
 .ph-view img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
 .ph-view button{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:24px}
 @media (max-width:520px){.pm-hub .b-card.has-thumb{padding-right:100px}.pm-hub .b-thumb{width:74px;height:74px}.pm-hub .b-thumbn{top:64px}}
+/* 익명 글·댓글 (HAE) */
+.pm-hub .b-anon{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pm-hub .b-anon small{flex-basis:100%;padding-left:24px;line-height:1.4}
+.pm-hub .b-cform .b-anon{grid-column:1/-1;font-size:13.5px;color:var(--ink2)}
+/* 댓글 사진 여러 장 (HAE) */
+.pm-hub .b-cimgs{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr));max-width:420px}
+.pm-hub .b-cimgs.n1{grid-template-columns:minmax(0,1fr);max-width:280px}
+.pm-hub .b-cimgs.n2{grid-template-columns:repeat(2,minmax(0,1fr));max-width:380px}
+.pm-hub .b-cimgs .b-cimg{width:100%;margin:0}
+.pm-hub .b-cimgs.n2 .b-cimg img,.pm-hub .b-cimgs.n3 .b-cimg img{width:100%;aspect-ratio:1/1;object-fit:cover}
