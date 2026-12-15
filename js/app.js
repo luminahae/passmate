@@ -837,7 +837,7 @@
       (Lk.admin && ST.mode === "firebase" && !ST.user.verified ? '<p class="small notice">회원 관리는 ' + esc(C.codes.adminEmail) + ' 이메일 인증을 마쳐야 쓸 수 있어요. <button type="button" class="btn sm" data-act="send-verify">인증 메일 보내기</button></p>' : "") +
       (adminUnlocked() ? '<div class="admin-sw"><div class="grow"><b>관리자 모드</b><p class="small muted">' + (M.adminOff ? "꺼져 있어요. 일반 회원과 똑같은 화면·제한으로 보여요." : "켜져 있어요. 모든 제한이 풀리고 회원 관리를 쓸 수 있어요.") + '</p></div><button class="switch' + (M.adminOff ? "" : " on") + '" data-act="admin-toggle" role="switch" aria-checked="' + !M.adminOff + '" aria-label="관리자 모드"><i></i></button></div>' : "") + "</section>";
     if (!isGuest()) h += '<section class="card stack"><h2 class="h2">🍀 클로버 선물 코드</h2><p class="small muted">받은 선물 코드를 넣으면 클로버 이파리를 받아요.' +
-      (Lk.admin ? "" : " " + (Lk.cramDeny ? "관리자가 이 계정의 벼락치기 사용을 막아 두었어요." : Lk.cramAllow || !Lk.cram ? "벼락치기가 열려 있어요." : box ? "벼락치기는 위 관리자 코드로 열 수 있어요." : "벼락치기는 관리자가 열어 주면 쓸 수 있어요.")) + "</p>" +
+      (Lk.admin ? "" : " " + (Lk.cramDeny ? "관리자가 이 계정의 벼락치기 사용을 막아 두었어요." : Lk.cramAllow || !Lk.cram ? "벼락치기가 열려 있어요." : box ? "벼락치기는 위 관리자 코드로 열 수 있어요." : "벼락치기는 벼락치기 잠금 화면에 코드를 넣으면 열려요.")) + "</p>" +
       '<div class="row"><div class="field grow"><input id="unlock-code" autocomplete="off" placeholder="선물 코드" aria-label="선물 코드"></div><button class="btn primary" data-act="code-unlock">받기</button></div></section>';
     if (isGuest()) {
       h += '<section class="card stack"><h2 class="h2">게스트</h2><p class="small">게스트로 둘러보는 중이에요. 기록은 이 기기에만 잠시 저장돼요. 회원가입하면 기록이 계정에 저장되고 요약본도 볼 수 있어요.</p><div class="row"><button class="btn primary" data-act="join">회원가입하기</button><button class="btn" data-act="logout">나가기</button></div></section>';
@@ -1618,7 +1618,7 @@
   };
   /* 잠금 화면: 게스트는 핵심요약·플래시 카드·벼락치기 X, 회원은 벼락치기에 코드 필요, 관리자 코드면 모두 열림 */
   var LOCKMSG = {
-    cram: ["벼락치기는 코드가 있어야 열려요", "관리자 코드를 넣어 주세요."],
+    cram: ["벼락치기는 코드가 있어야 열려요", "코드를 넣으면 바로 열려요."],
     cramWait: ["벼락치기가 잠겨 있어요", "관리자가 이 계정의 벼락치기를 열어 주면 쓸 수 있어요. 문제풀기·개념학습·요약본은 그대로 쓸 수 있어요."],
     cramDeny: ["벼락치기를 쓸 수 없는 계정이에요", "관리자가 이 계정의 벼락치기 사용을 막아 두었어요. 문제풀기·개념학습·요약본은 그대로 쓸 수 있어요."],
     cramGuest: ["게스트는 벼락치기를 쓸 수 없어요", "회원가입하면 관리자가 열어 줄 수 있어요."],
@@ -1627,11 +1627,11 @@
   };
   window.PM_GATE = function (t, top) {
     var L = locks();
-    var key = t === "cram" && L.cram ? (L.cramDeny ? "cramDeny" : L.guest ? "cramGuest" : codeBoxOn() ? "cram" : "cramWait") : (t === "sum" || t === "flash") && L.sum ? t : null;
+    var key = t === "cram" && L.cram ? (L.cramDeny ? "cramDeny" : "cram") : (t === "sum" || t === "flash") && L.sum ? t : null;
     if (!key) return false;
     var root = $("#study"), app = root.querySelector(".s-app"), m = LOCKMSG[key];
     app.innerHTML = (top || "") + '<div class="pm-lock"><div class="pm-lock-ic" aria-hidden="true">🔒</div><h2>' + m[0] + "</h2><p>" + m[1] + "</p>" +
-      (key !== "cram" ? "" : '<form id="pmLockF"><label for="pmCode">관리자 코드</label><input id="pmCode" autocomplete="off" required>' +
+      (key !== "cram" ? "" : '<form id="pmLockF"><label for="pmCode">코드</label><input id="pmCode" autocomplete="off" required>' +
       '<p class="pm-lock-err" id="pmLockE" hidden></p><button class="pm-lock-btn">열기</button></form>') +
       (L.guest ? '<button class="pm-lock-sub" id="pmJoin" type="button">회원가입하러 가기</button>' : "") + "</div>";
     if ($("#pmLockF")) $("#pmLockF").onsubmit = function (e) {
@@ -1677,11 +1677,19 @@
     if (isGuest()) { try { return JSON.parse(sessionStorage.getItem("pm2.guestUnlock") || "{}"); } catch (e) { return ui.guestUnlock || {}; } }
     return (M && M.unlock) || {};
   }
+  /* 벼락치기는 앱을 열 때마다 코드를 넣어야 열려요 — 연 기록은 이 창(탭)에만 두고, 창을 닫으면 다시 잠겨요 (관리자도 같음) */
+  function cramKey() { return "pm2.cramOpen." + ((ST.user && ST.user.id) || "guest"); }
+  function cramOpenNow() { try { return sessionStorage.getItem(cramKey()) === "1"; } catch (e) { return !!(ui.cramOpen && ui.cramOpen[cramKey()]); } }
   function setUnlock(k) {
+    if (k === "cram") { try { sessionStorage.setItem(cramKey(), "1"); } catch (e) { ui.cramOpen = ui.cramOpen || {}; ui.cramOpen[cramKey()] = true; } return; }
     if (isGuest()) { var g = unlockState(); g[k] = true; ui.guestUnlock = g; try { sessionStorage.setItem("pm2.guestUnlock", JSON.stringify(g)); } catch (e) { /* 무시 */ } return; }
     M.unlock = M.unlock || {}; M.unlock[k] = true; save();
   }
   function adminUnlocked() { return !!(unlockState().admin && adminEligible()); }
+  function adminOn() { // 관리자 코드가 통하면: 관리자 + 벼락치기를 열고, 꺼 둔 관리자 모드도 다시 켜요 (꺼진 채면 잠금이 다시 떠서 안 열리는 것처럼 보였음)
+    setUnlock("admin"); setUnlock("cram");
+    if (M && M.adminOff) { delete M.adminOff; save(); }
+  }
   function isAdmin() { return adminUnlocked() && !(M && M.adminOff); }
   window.PM_ADMIN = function () { return isAdmin(); }; // 공부 화면(engine.js)의 관리자 전용 메뉴(7일 합격 계획표)가 이걸 봐요
   function myPerm() { return (!isGuest() && ui.perm) || {}; }
@@ -1689,7 +1697,7 @@
   function locks() {
     var g = isGuest(), a = isAdmin(), u = unlockState(), pm = myPerm();
     var deny = !a && pm.cram === "deny", allow = !g && pm.cram === "allow";
-    return { guest: g, admin: a, cram: deny || !(a || allow || (!g && u.cram)), cramDeny: deny, cramAllow: allow && !a, sum: g && !a };
+    return { guest: g, admin: a, cram: deny || !(allow || cramOpenNow()), cramDeny: deny, cramAllow: allow && !a, sum: g && !a };
   }
   /* 혼자 쓰는 앱(컴활·ADsP·건축기사·한능검)에서 쓰던 예전 코드도 똑같이 받아요 — 어느 앱에서든 같은 코드가 통하게 */
   function oldCodeKind(v) { var n = String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, ""), x = 5381; for (var i = 0; i < n.length; i++) x = ((x * 33) ^ n.charCodeAt(i)) >>> 0; var k = x.toString(36); return k === "1g7ltp7" ? "admin" : k === "18esp9g" ? "cram" : ""; }
@@ -1699,20 +1707,19 @@
     if (giftOnly) return giftCode(h);
     if (h === C.codes.adminAlt) h = C.codes.admin;
     if (old === "admin") h = C.codes.admin; else if (old === "cram" && h !== C.codes.admin) h = C.codes.cram;
-    if (h === C.codes.admin && !codeBoxOn()) return { ok: false, msg: "코드가 맞지 않아요" }; // 코드 칸이 없는 계정엔 관리자 코드를 알려 주지 않음
+    if (h === C.codes.admin && !codeBoxOn()) h = C.codes.cram + "#"; // 관리자 계정이 아니어도(게스트 포함) 같은 코드로 벼락치기는 열려요
     if (h === C.codes.admin) {
       return ST.refreshVerified().then(function () {
         var u = ST.user || {}, e = C.codes.adminEmail;
-        if (ST.mode === "cloud") { if (!u.owner) return { ok: false, msg: "관리자 인증은 관리자 계정으로 로그인했을 때만 할 수 있어요" }; setUnlock("admin"); return { ok: true, msg: "관리자 인증 완료! 모든 제한이 풀렸어요" }; }
-        if (ST.mode === "local") { if (u.guest) return { ok: false, msg: "관리자 코드가 맞아요. 다만 게스트는 관리자 인증을 할 수 없어요 — 회원으로 로그인한 뒤 다시 넣어 주세요" }; setUnlock("admin"); return { ok: true, msg: "관리자 인증 완료! (이 기기 전용 계정) 모든 제한이 풀렸어요" }; }
+        if (ST.mode === "cloud") { if (!u.owner) return { ok: false, msg: "관리자 인증은 관리자 계정으로 로그인했을 때만 할 수 있어요" }; adminOn(); return { ok: true, msg: "관리자 인증 완료! 모든 제한이 풀렸어요" }; }
+        if (ST.mode === "local") { if (u.guest) return { ok: false, msg: "관리자 코드가 맞아요. 다만 게스트는 관리자 인증을 할 수 없어요 — 회원으로 로그인한 뒤 다시 넣어 주세요" }; adminOn(); return { ok: true, msg: "관리자 인증 완료! (이 기기 전용 계정) 모든 제한이 풀렸어요" }; }
         if (u.guest) return { ok: false, msg: "관리자 코드가 맞아요. 다만 게스트는 관리자 인증을 할 수 없어요 — 관리자 계정(" + e + ")으로 로그인한 뒤 다시 넣어 주세요" };
         if (!u.email || u.email.toLowerCase() !== e) return { ok: false, msg: "관리자 코드가 맞아요. 다만 지금 로그인한 계정(" + (u.email || "아이디 계정") + ")은 관리자 계정이 아니에요 — " + e + " 으로 로그인한 뒤 다시 넣어 주세요" };
-        setUnlock("admin"); return { ok: true, msg: "관리자 인증 완료! 모든 제한이 풀렸어요" + (u.verified ? "" : " (회원 관리는 이메일 인증을 마쳐야 써요)") };
+        adminOn(); return { ok: true, msg: "관리자 인증 완료! 모든 제한이 풀렸어요" + (u.verified ? "" : " (회원 관리는 이메일 인증을 마쳐야 써요)") };
       });
     }
-    if (h === C.codes.cram) {
-      if (myPerm().cram === "deny" && !isAdmin()) return { ok: false, msg: "관리자가 이 계정의 벼락치기 사용을 막아 두었어요" };
-      if (isGuest()) return { ok: false, msg: "게스트는 벼락치기를 쓸 수 없어요. 회원가입 후 코드를 넣어 주세요" };
+    if (h === C.codes.cram || h === C.codes.cram + "#") {
+      if (!isGuest() && myPerm().cram === "deny" && !isAdmin()) return { ok: false, msg: "관리자가 이 계정의 벼락치기 사용을 막아 두었어요" };
       setUnlock("cram"); return { ok: true, msg: "하늘이 당신의 소원을 들어주길", wish: true };
     }
     return giftCode(h);
