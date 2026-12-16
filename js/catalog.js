@@ -6,10 +6,12 @@
 window.PM_CATALOG = {
   /* 잠금 코드 — 코드 글자 대신 바꾼 값(해시)만 적어 둬요. 코드를 바꾸려면 HAE에게 새 값을 받아 바꾸기.
      admin: 관리자 코드 (모든 제한 해제, adminEmail 계정으로 로그인 + 이메일 인증된 경우에만)
-     cram:  벼락치기 열기 코드 — 관리자 코드와 같은 값 (코드 하나로 관리자·벼락치기 둘 다)
+     cram:  모든 자격증 벼락치기를 여는 코드 — 관리자 코드와 같은 값
      adminAlt: 관리자 코드를 이메일 전체로 넣어도 통하게
-     코드 칸은 코드가 통하는 계정(adminEmail)에만 보여요. 다른 회원의 벼락치기는 회원 관리에서 [허용]으로 열어 주기 */
-  codes: { admin: "q2vguzm7ks", adminAlt: "248r6bupcgf", cram: "q2vguzm7ks", adminEmail: "lumina.hae@gmail.com" },
+     certCram: 자격증마다 다른 벼락치기 코드 (그 자격증 벼락치기만 열려요). k = 공부 자료(EXAM)의 key
+     관리자 코드 칸은 adminEmail 계정에만 보여요. 벼락치기 코드는 잠금 화면이나 [코드·계정]의 코드 칸 어디에 넣어도 돼요 */
+  codes: { admin: "q2vguzm7ks", adminAlt: "248r6bupcgf", cram: "q2vguzm7ks", adminEmail: "lumina.hae@gmail.com",
+    certCram: { comp1: { k: "c1", h: "3eoohf054c" }, comp2: { k: "c2", h: "1a3exax9cru" }, adsp: { k: "ad", h: "1gsza20kaso" }, arch: { k: "ar", h: "a7wpzh2ctx" }, khist: { k: "kh", h: "miq8x8s2ey" } } },
   sites: {
     qnet: { name: "큐넷", url: "https://www.q-net.or.kr" },
     korcham: { name: "대한상공회의소 자격평가사업단", url: "https://license.korcham.net" },
@@ -28,7 +30,7 @@ window.PM_CATALOG = {
       exam: { count: 60, minutes: 60, perSubject: [20, 20, 20] }
     },
     {
-      id: "comp2", name: "컴퓨터활용능력 2급", short: "컴활 2급", org: "대한상공회의소", color: "#5B8DEF", site: "korcham", pack: "comp2", qn: 1506, cn: 20,
+      id: "comp2", name: "컴퓨터활용능력 2급", short: "컴활 2급", org: "대한상공회의소", color: "#5B8DEF", site: "korcham", pack: "comp2", qn: 1586, cn: 20,
       diff: { level: 3, label: "보통", rates: [["필기", "34.8%", "2025"], ["실기", "44.1%", "2025"]], tip: "필기는 1급 1·2과목과 범위가 거의 같아요. 실기는 엑셀만(40분, 70점 이상).", src: "합격률: 한국산업인력공단 2026 국가기술자격 통계연보(2025년)" },
       stages: [
         { name: "필기", subjects: ["컴퓨터 일반", "스프레드시트 일반"], subjMin: 40, passMin: 60 },

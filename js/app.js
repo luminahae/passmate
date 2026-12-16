@@ -318,12 +318,12 @@
     var opts = C.certs.concat(Object.keys(M.hidden || {}).map(function (k) { return M.hidden[k].def; }).filter(Boolean)).concat(M.certs.filter(function (e) { return e.def; }).map(function (e) { return e.def; }));
     h += '<div class="grid cols" style="--cols:' + colsFor(opts.length) + '">' + opts.map(function (c) {
       var on = ui.onboard.indexOf(c.id) > -1, p = c.pack ? P[c.pack] : null;
-      var what = c.pack === "comp1" ? "기출·모의 2,341문제 · 요약 156주제" : c.pack === "comp2" ? "1급 1·2과목 1,506문제로 2급 연습 · 40문제 40분" : c.pack === "arch" ? "기출 3,900문제 · 요약 44주제" : c.pack === "khist" ? "77회 기출 + 시대별 문제 · 시대별 정리" : c.pack === "adsp" ? "기출 6회 + 실전 2회 + 예상 5회 · 요약 31주제" : "문제는 직접 추가 (붙여넣기 지원)";
+      var what = c.pack === "comp1" ? "기출·모의 2,341문제 · 요약 156주제 · 엑셀 실습 30개" : c.pack === "comp2" ? "2급 실전 대비 80문제 + 1급 1·2과목 1,506문제 · 엑셀 실습 26개" : c.pack === "arch" ? "기출 3,900문제 · 요약 44주제" : c.pack === "khist" ? "77회 기출 + 시대별 문제 · 시대별 정리" : c.pack === "adsp" ? "기출 6회 + 실전 2회 + 예상 5회 · 요약 31주제" : "문제는 직접 추가 (붙여넣기 지원)";
       return '<button class="card pick-card' + (on ? " on" : "") + '" data-act="onb-toggle" data-id="' + c.id + '" aria-pressed="' + on + '"><span class="row">' + '<span class="dot" style="background:' + c.color + '"></span><b>' + esc(c.name) + '</b><span class="spacer"></span><span class="tick" aria-hidden="true"></span></span>' +
         '<span class="small muted">' + esc(c.org) + "</span><span class=\"small\">" + what + "</span>" +
         '<span class="pick-diff">' + diffMeter(c.diff, true) + (c.diff && c.diff.rates.length ? '<span class="small muted num">' + c.diff.rates.map(function (r) { return r[0].replace(/ \(.*\)/, "") + " " + r[1]; }).join(" · ") + "</span>" : c.diff ? '<span class="small muted">합격률은 큐넷에서 확인</span>' : "") + "</span></button>";
     }).join("") + "</div>";
-    h += '<div class="row"><span class="small muted">' + ui.onboard.length + '개 선택</span><span class="spacer"></span><button class="btn" data-act="cert-custom">목록에 없는 자격증 추가</button><button class="btn primary" data-act="onb-done"' + (ui.onboard.length ? "" : " disabled") + ">시작하기</button></div>";
+    h += '<div class="row"><span class="small muted">' + ui.onboard.length + '개 선택</span><span class="spacer"></span><button class="btn" data-act="cert-request">🙋 자격증 추가 요청</button><button class="btn" data-act="cert-custom">목록에 없는 자격증 추가</button><button class="btn primary" data-act="onb-done"' + (ui.onboard.length ? "" : " disabled") + ">시작하기</button></div>";
     return h;
   }
 
@@ -529,7 +529,7 @@
     timerId = setInterval(function () {
       if (!session || session.done) { clearInterval(timerId); return; }
       var left = session.limit - (Date.now() - session.start) / 1000;
-      var el = $("#timer"); if (el) { el.textContent = fmtTime(left); el.classList.toggle("low", left < 300); }
+      var el = $("#hubTimer"); if (el) { el.textContent = fmtTime(left); el.classList.toggle("low", left < 300); }
       if (left <= 0) { clearInterval(timerId); toast("시간이 끝났어요. 자동으로 채점해요"); submitExam(); }
     }, 1000);
   }
@@ -541,7 +541,7 @@
     var shown = s.mode === "instant" && pick != null;
     var subs = subjectsOf(s.certId);
     var h = '<div class="quiz-wrap"><div class="quiz-bar"><div class="grow"><p class="eyebrow">' + esc(certShort(s.certId)) + " · " + (s.mode === "exam" ? "끝나고 채점" : "바로 채점") + '</p><b class="quiz-title">' + esc(s.title) + "</b></div>" +
-      (s.mode === "exam" && s.limit ? '<span class="timer num" id="timer">' + fmtTime(s.limit - (Date.now() - s.start) / 1000) + "</span>" : "") +
+      (s.mode === "exam" && s.limit ? '<span class="timer num" id="hubTimer">' + fmtTime(s.limit - (Date.now() - s.start) / 1000) + "</span>" : "") +
       '<button class="btn sm ghost" data-act="quiz-quit" data-confirm>그만하기</button></div>';
     h += '<div class="q-progress"><span class="num">' + (s.i + 1) + " / " + n + '</span><div class="progress"><i style="width:' + (answered / n * 100) + '%"></i></div><span class="num small">' + answered + "개 답함</span></div>";
     h += '<section class="card q-card"><div class="q-meta">' + (subs[q.s] ? '<span class="pill prep">' + esc(subs[q.s]) + "</span>" : "") + '<span class="pill gray">' + esc(setLabel(q)) + (q.n ? " " + q.n + "번" : "") + "</span>" +
@@ -836,9 +836,10 @@
       (adminUnlocked() ? "" : '<div class="row"><div class="field grow"><input id="admin-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="관리자 코드" aria-label="관리자 코드"></div><button class="btn primary" data-act="admin-unlock">인증</button></div><p class="small" id="admin-msg" role="status" hidden></p>') +
       (Lk.admin && ST.mode === "firebase" && !ST.user.verified ? '<p class="small notice">회원 관리는 ' + esc(C.codes.adminEmail) + ' 이메일 인증을 마쳐야 쓸 수 있어요. <button type="button" class="btn sm" data-act="send-verify">인증 메일 보내기</button></p>' : "") +
       (adminUnlocked() ? '<div class="admin-sw"><div class="grow"><b>관리자 모드</b><p class="small muted">' + (M.adminOff ? "꺼져 있어요. 일반 회원과 똑같은 화면·제한으로 보여요." : "켜져 있어요. 모든 제한이 풀리고 회원 관리를 쓸 수 있어요.") + '</p></div><button class="switch' + (M.adminOff ? "" : " on") + '" data-act="admin-toggle" role="switch" aria-checked="' + !M.adminOff + '" aria-label="관리자 모드"><i></i></button></div>' : "") + "</section>";
-    if (!isGuest()) h += '<section class="card stack"><h2 class="h2">🍀 클로버 선물 코드</h2><p class="small muted">받은 선물 코드를 넣으면 클로버 이파리를 받아요.' +
-      (Lk.admin ? "" : " " + (Lk.cramDeny ? "관리자가 이 계정의 벼락치기 사용을 막아 두었어요." : Lk.cramAllow || !Lk.cram ? "벼락치기가 열려 있어요." : box ? "벼락치기는 위 관리자 코드로 열 수 있어요." : "벼락치기는 벼락치기 잠금 화면에 코드를 넣으면 열려요.")) + "</p>" +
-      '<div class="row"><div class="field grow"><input id="unlock-code" autocomplete="off" placeholder="선물 코드" aria-label="선물 코드"></div><button class="btn primary" data-act="code-unlock">받기</button></div></section>';
+    h += pwaCard();
+    h += '<section class="card stack"><h2 class="h2">🍀 클로버·벼락치기 코드</h2><p class="small muted">' + (isGuest() ? "받은 벼락치기 코드를 넣으면 그 자격증의 벼락치기가 열려요." : "받은 클로버 선물 코드를 넣으면 이파리를 받고, 벼락치기 코드를 넣으면 그 자격증의 벼락치기가 열려요.") +
+      (Lk.cramDeny ? " 관리자가 이 계정의 벼락치기 사용을 막아 두었어요." : "") + "</p>" +
+      '<div class="row"><div class="field grow"><input id="unlock-code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="코드" aria-label="클로버·벼락치기 코드"></div><button class="btn primary" data-act="code-unlock">넣기</button></div></section>';
     if (isGuest()) {
       h += '<section class="card stack"><h2 class="h2">게스트</h2><p class="small">게스트로 둘러보는 중이에요. 기록은 이 기기에만 잠시 저장돼요. 회원가입하면 기록이 계정에 저장되고 요약본도 볼 수 있어요.</p><div class="row"><button class="btn primary" data-act="join">회원가입하기</button><button class="btn" data-act="logout">나가기</button></div></section>';
       return h;
@@ -1046,7 +1047,7 @@
     var bg = document.createElement("div"); bg.className = "ph-view pm-hub"; bg.innerHTML = '<img alt="크게 보기"><button type="button" aria-label="닫기">×</button>';
     bg.querySelector("img").src = src; bg.onclick = function () { bg.remove(); }; document.body.appendChild(bg);
   }
-  var KINDS = [["q", "질문", "❓"], ["wrong", "오답 풀이", "📝"], ["prob", "문제 공유", "🧩"], ["free", "자유", "💬"]];
+  var KINDS = [["q", "질문", "❓"], ["wrong", "오답 풀이", "📝"], ["prob", "문제 공유", "🧩"], ["req", "자격증 요청", "🙋"], ["free", "자유", "💬"]];
   function kindOf(k) { return KINDS.filter(function (x) { return x[0] === k; })[0] || KINDS[3]; }
   function ago(ms) { var d = (Date.now() - ms) / 1000; if (d < 60) return "방금"; if (d < 3600) return Math.floor(d / 60) + "분 전"; if (d < 86400) return Math.floor(d / 3600) + "시간 전"; if (d < 86400 * 7) return Math.floor(d / 86400) + "일 전"; return fmtTime(ms).slice(0, 8); }
   function authorInfo() { var P = M.profile, sc = myScore(); return { nick: P.name || "메이트", emoji: P.emoji || "", color: P.color || "", level: sc.tier.name, badge: P.badge || "", vn: Object.keys(verifiedMap()).length }; }
@@ -1339,7 +1340,7 @@
     openModal("내 자격증", '<p class="small muted">공부할 자격증을 켜고 끄세요. 모두 끄고 저장하면 처음 고르기 화면으로 돌아가요. 끈 자격증의 풀이 기록은 지워지지 않고 남아요.</p><div class="stack" style="margin-top:12px">' + C.certs.map(function (c) {
       return '<label class="check row-check"><input type="checkbox" data-cid="' + c.id + '"' + (ids.indexOf(c.id) > -1 ? " checked" : "") + '><span class="dot" style="background:' + c.color + '"></span>' + esc(c.name) + "</label>";
     }).join("") + M.certs.filter(function (e) { return e.def; }).map(function (e) { return '<label class="check row-check"><input type="checkbox" data-cid="' + e.id + '" checked><span class="dot" style="background:' + e.def.color + '"></span>' + esc(e.def.name) + " (직접 추가)</label>"; }).join("") +
-      '</div><div class="form-actions" style="margin-top:16px"><button type="button" class="btn danger" id="cm-reset">전부 비우고 다시 고르기</button><button type="button" class="btn" data-act="cert-custom">목록에 없는 자격증 추가</button><span class="spacer"></span><button type="button" class="btn primary" id="cm-save">저장</button></div>', function () {
+      '</div><div class="form-actions" style="margin-top:16px"><button type="button" class="btn danger" id="cm-reset">전부 비우고 다시 고르기</button><button type="button" class="btn" data-act="cert-request">🙋 자격증 추가 요청</button><button type="button" class="btn" data-act="cert-custom">목록에 없는 자격증 추가</button><span class="spacer"></span><button type="button" class="btn primary" id="cm-save">저장</button></div>', function () {
       $("#cm-save").onclick = function () {
         var on = $all("[data-cid]").filter(function (x) { return x.checked; }).map(function (x) { return x.dataset.cid; });
         M.hidden = M.hidden || {};
@@ -1544,8 +1545,8 @@
   }
   /* ----- 공부 화면 열고 닫기 (같은 페이지 안) ----- */
   var DATA = {
-    comp1: { dir: "data/c1/", files: ["exam", "questions", "images1", "images2", "images3", "images4", "images5", "summary", "concept", "glossary"] }, // 그림은 GitHub 업로드용으로 5개로 나눔
-    comp2: { dir: "data/c1/", files: ["exam", "questions", "images1", "images2", "images3", "images4", "images5", "summary", "concept", "glossary", "../c2/exam"] }, // 컴활 2급 = 1급 자료의 1·2과목 (data/c2/exam.js가 골라 냄)
+    comp1: { dir: "data/c1/", files: ["exam", "questions", "images1", "images2", "images3", "images4", "images5", "summary", "concept", "glossary", "../c2/xl"] }, // 그림은 GitHub 업로드용으로 5개로 나눔 · ../c2/xl = 엑셀 실습
+    comp2: { dir: "data/c1/", files: ["exam", "questions", "images1", "images2", "images3", "images4", "images5", "summary", "concept", "glossary", "../c2/exam", "../c2/xl"] }, // 컴활 2급 = 1급 자료의 1·2과목 (data/c2/exam.js가 골라 냄) + 2급 전용 요약·문제(exam.js 뒷부분) + 엑셀 실습(xl)
     arch: { dir: "data/ar/", files: ["exam", "questions", "summary", "concept", "glossary"] },
     adsp: { dir: "data/ad/", files: ["exam", "questions", "images", "summary", "concept", "glossary"] },
     khist: { dir: "data/kh/", files: ["exam", "questions", "summary", "concept", "glossary"] }
@@ -1618,7 +1619,7 @@
   };
   /* 잠금 화면: 게스트는 핵심요약·플래시 카드·벼락치기 X, 회원은 벼락치기에 코드 필요, 관리자 코드면 모두 열림 */
   var LOCKMSG = {
-    cram: ["벼락치기는 코드가 있어야 열려요", "코드를 넣으면 바로 열려요."],
+    cram: ["벼락치기는 코드가 있어야 열려요", "이 자격증의 벼락치기 코드를 넣으면 바로 열려요."],
     cramWait: ["벼락치기가 잠겨 있어요", "관리자가 이 계정의 벼락치기를 열어 주면 쓸 수 있어요. 문제풀기·개념학습·요약본은 그대로 쓸 수 있어요."],
     cramDeny: ["벼락치기를 쓸 수 없는 계정이에요", "관리자가 이 계정의 벼락치기 사용을 막아 두었어요. 문제풀기·개념학습·요약본은 그대로 쓸 수 있어요."],
     cramGuest: ["게스트는 벼락치기를 쓸 수 없어요", "회원가입하면 관리자가 열어 줄 수 있어요."],
@@ -1657,6 +1658,16 @@
     return { exam: exam, questions: qs, summary: [] };
   }
   /* ----- 게스트·코드 잠금 ----- */
+  /* 웹앱 설치 안내 (홈 화면에 추가) — 이미 앱으로 열었으면 숨김 */
+  function pwaCard() {
+    var P = window.PM_PWA || {}; if (P.installed) return "";
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var body = P.prompt ? '<button class="btn primary" data-act="pwa-install">📲 패스메이트 앱 설치하기</button>'
+      : ios ? '<p class="small muted">Safari 아래쪽 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요.</p>'
+      : '<p class="small muted">Chrome·Edge·삼성 인터넷 메뉴(⋮)에서 <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요.</p>';
+    return '<section class="card stack"><h2 class="h2">📲 앱으로 설치</h2><p class="small muted">홈 화면 아이콘으로 바로 열고, 주소창 없이 전체 화면으로 써요. 한 번 연 화면은 인터넷이 끊겨도 열려요.</p>' + body + "</section>";
+  }
+  if (window.PM_PWA) window.PM_PWA.onready = function () { if (view === "record") render(); };
   function isGuest() { return !!(ST.user && ST.user.guest); }
   /* 관리자 코드 칸은 코드가 통할 수 있는 계정에만 보여요 (다른 계정·게스트에겐 칸 자체를 숨김) — 이메일 인증 전이어도 보여서 인증 메일을 받을 수 있게 */
   function codeBoxOn() {
@@ -1678,10 +1689,14 @@
     return (M && M.unlock) || {};
   }
   /* 벼락치기는 앱을 열 때마다 코드를 넣어야 열려요 — 연 기록은 이 창(탭)에만 두고, 창을 닫으면 다시 잠겨요 (관리자도 같음) */
-  function cramKey() { return "pm2.cramOpen." + ((ST.user && ST.user.id) || "guest"); }
-  function cramOpenNow() { try { return sessionStorage.getItem(cramKey()) === "1"; } catch (e) { return !!(ui.cramOpen && ui.cramOpen[cramKey()]); } }
+  /* 벼락치기 코드는 자격증마다 달라요(catalog codes.certCram) — 연 기록도 자격증마다 따로, 모든 자격증 코드(관리자 코드)는 "all" */
+  function cramKey(cid) { return "pm2.cramOpen." + ((ST.user && ST.user.id) || "guest") + "." + (cid || "all"); }
+  function cramGet(cid) { try { return sessionStorage.getItem(cramKey(cid)) === "1"; } catch (e) { return !!(ui.cramOpen && ui.cramOpen[cramKey(cid)]); } }
+  function cramOpenNow() { return cramGet("all") || (!!studyId && cramGet(studyId)); }
+  function setCram(cid) { try { sessionStorage.setItem(cramKey(cid), "1"); } catch (e) { ui.cramOpen = ui.cramOpen || {}; ui.cramOpen[cramKey(cid)] = true; } }
+  function certOfCode(h) { var M2 = (C.codes && C.codes.certCram) || {}; for (var id in M2) if (M2[id].h === h) return id; return null; }
   function setUnlock(k) {
-    if (k === "cram") { try { sessionStorage.setItem(cramKey(), "1"); } catch (e) { ui.cramOpen = ui.cramOpen || {}; ui.cramOpen[cramKey()] = true; } return; }
+    if (k === "cram") { setCram("all"); return; }
     if (isGuest()) { var g = unlockState(); g[k] = true; ui.guestUnlock = g; try { sessionStorage.setItem("pm2.guestUnlock", JSON.stringify(g)); } catch (e) { /* 무시 */ } return; }
     M.unlock = M.unlock || {}; M.unlock[k] = true; save();
   }
@@ -1700,13 +1715,19 @@
     return { guest: g, admin: a, cram: deny || !(allow || cramOpenNow()), cramDeny: deny, cramAllow: allow && !a, sum: g && !a };
   }
   /* 혼자 쓰는 앱(컴활·ADsP·건축기사·한능검)에서 쓰던 예전 코드도 똑같이 받아요 — 어느 앱에서든 같은 코드가 통하게 */
-  function oldCodeKind(v) { var n = String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, ""), x = 5381; for (var i = 0; i < n.length; i++) x = ((x * 33) ^ n.charCodeAt(i)) >>> 0; var k = x.toString(36); return k === "1g7ltp7" ? "admin" : k === "18esp9g" ? "cram" : ""; }
+  function oldCodeKind(v) { var n = String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, ""), x = 5381; for (var i = 0; i < n.length; i++) x = ((x * 33) ^ n.charCodeAt(i)) >>> 0; var k = x.toString(36); return k === "1g7ltp7" ? "admin" : ""; } // 예전 공통 벼락치기 코드는 더 안 받아요 (자격증마다 다른 코드로 바뀜)
   function unlockCode(code, giftOnly) {
     code = String(code || "").normalize("NFC");
-    var h = ST.codeHash(code), old = giftOnly ? "" : oldCodeKind(code);
-    if (giftOnly) return giftCode(h);
+    var h = ST.codeHash(code), old = oldCodeKind(code);
+    var cc = certOfCode(h);
+    if (cc) { // 자격증별 벼락치기 코드
+      var nm = (cert(cc) || catalogCert(cc) || {}).short || cc;
+      if (studyId && studyId !== cc) return { ok: false, msg: "이 코드는 " + nm + " 벼락치기 코드예요. " + nm + " 공부 화면에서 넣어 주세요" };
+      if (!isGuest() && myPerm().cram === "deny" && !isAdmin()) return { ok: false, msg: "관리자가 이 계정의 벼락치기 사용을 막아 두었어요" };
+      setCram(cc); return { ok: true, msg: studyId ? "하늘이 당신의 소원을 들어주길" : nm + " 벼락치기가 열렸어요 (이 창을 닫기 전까지)", wish: !!studyId };
+    }
     if (h === C.codes.adminAlt) h = C.codes.admin;
-    if (old === "admin") h = C.codes.admin; else if (old === "cram" && h !== C.codes.admin) h = C.codes.cram;
+    if (old === "admin") h = C.codes.admin;
     if (h === C.codes.admin && !codeBoxOn()) h = C.codes.cram + "#"; // 관리자 계정이 아니어도(게스트 포함) 같은 코드로 벼락치기는 열려요
     if (h === C.codes.admin) {
       return ST.refreshVerified().then(function () {
@@ -1720,11 +1741,11 @@
     }
     if (h === C.codes.cram || h === C.codes.cram + "#") {
       if (!isGuest() && myPerm().cram === "deny" && !isAdmin()) return { ok: false, msg: "관리자가 이 계정의 벼락치기 사용을 막아 두었어요" };
-      setUnlock("cram"); return { ok: true, msg: "하늘이 당신의 소원을 들어주길", wish: true };
+      setUnlock("cram"); return { ok: true, msg: studyId ? "하늘이 당신의 소원을 들어주길" : "모든 자격증 벼락치기가 열렸어요 (이 창을 닫기 전까지)", wish: !!studyId };
     }
     return giftCode(h);
   }
-  function giftCode(h) { // 클로버 선물 코드 (관리자·벼락치기 코드와 따로)
+  function giftCode(h) { // 클로버 선물 코드
     if (isGuest() || !ST.membersOn()) return { ok: false, msg: "코드가 맞지 않아요" };
     return ST.getGift(h).then(function (g) {
       if (!g || !(+g.leaves > 0)) return { ok: false, msg: "코드가 맞지 않아요" };
@@ -1782,7 +1803,7 @@
     var gf = $("#f-gift"); if (gf) gf.onsubmit = function (e) {
       e.preventDefault(); var code = $("#gf-code").value.trim(), n = Math.max(1, Math.min(40, +$("#gf-n").value || 0)), h = ST.codeHash(code);
       if (!code) return;
-      if (h === C.codes.admin || h === C.codes.cram) { toast("관리자·벼락치기 코드와 같은 말은 쓸 수 없어요"); return; }
+      if (h === C.codes.admin || h === C.codes.cram || certOfCode(h)) { toast("관리자·벼락치기 코드와 같은 말은 쓸 수 없어요"); return; }
       ST.setGift(h, { leaves: n, at: Date.now() }).then(function () {
         M.giftCodes = (M.giftCodes || []).filter(function (g) { return ST.codeHash(g.code) !== h; }); M.giftCodes.unshift({ code: code, leaves: n, at: Date.now() }); save(); render(); toast("선물 코드를 만들었어요");
       }, function () { toast("만들지 못했어요. 관리자 규칙(gifts)을 확인해 주세요"); });
@@ -1880,8 +1901,14 @@
     "acct-record": function () { closeModal(); ui.myTab = "acct"; go("record"); },
     "guest": function () { ST.loginGuest(); ui.pendingProfile = { name: "게스트", intro: "" }; afterLogin(); toast("게스트로 둘러봐요. 기록은 이 기기에만 잠시 저장돼요"); },
     "join": function () { closeModal(); joinFromGuest(); },
-    "code-unlock": function () { var i = $("#unlock-code"); if (!i || !i.value.trim()) return; Promise.resolve(unlockCode(i.value, true)).then(function (r) { toast(r.msg); if (r.ok) render(); }); },
+    "code-unlock": function () { var i = $("#unlock-code"); if (!i || !i.value.trim()) return; Promise.resolve(unlockCode(i.value)).then(function (r) { toast(r.msg); if (r.ok) render(); }); }, // 클로버 선물 코드 + 벼락치기 코드
     "admin-unlock": function () { var i = $("#admin-code"); if (!i || !i.value.trim()) return; Promise.resolve(unlockCode(i.value)).then(function (r) { if (r.ok && r.wish) r = { ok: false, msg: "관리자 코드가 아니에요" }; toast(r.msg); if (r.ok) { render(); return; } var m = $("#admin-msg"); if (m) { m.textContent = r.msg; m.hidden = false; } }); }, // 결과를 칸 아래에도 남겨 둬요 (알림은 금방 사라져서)
+    "cert-request": function () { // 목록에 없는 자격증을 기출·요약까지 넣어 달라고 요청 — 메이트 게시판에 '🙋 자격증 요청' 글로 올라가요
+      if (isGuest() || !ST.boardOn()) { toast("자격증 요청은 회원으로 로그인하면 메이트 게시판에 올릴 수 있어요"); return; }
+      closeModal(); if (myCertIds().length) { view = "board"; ui.post = null; render(); }
+      composeForm({ kind: "req", title: "자격증 추가 요청: ", body: "자격증 이름:\n시험 보는 날(아는 만큼):\n있으면 좋겠는 것 (기출·요약·벼락치기·실습 등):\n" });
+    },
+    "pwa-install": function () { var P = window.PM_PWA || {}; if (!P.prompt) { toast("브라우저 메뉴에서 '앱 설치' 또는 '홈 화면에 추가'를 눌러 주세요"); return; } P.prompt.prompt(); P.prompt.userChoice.then(function (r) { if (r && r.outcome === "accepted") toast("패스메이트를 설치했어요"); P.prompt = null; render(); }); },
     "send-verify": function () { ST.sendVerify().then(function (r) { toast(r.ok ? "인증 메일을 보냈어요. 메일의 링크를 누른 뒤 다시 로그인해 주세요" : r.msg); }); },
     "eng": function (b) { if (blocked()) { toast("관리자가 이용을 제한한 계정이에요"); return; } openStudy(b.dataset.id, b.dataset.tab, b.dataset.sview); },
     "eng-import": function (b) { var v = legacyData(b.dataset.id); if (!v) return; setEngStore(b.dataset.id, v); render(); toast("예전 기록을 가져왔어요"); },

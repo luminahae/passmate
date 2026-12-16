@@ -46,8 +46,12 @@ try{const s=JSON.parse(window.PM_ENG_IO.get()||'null'); if(s) store=Object.assig
 if(EX.examDate&&store.pref&&!('examDate' in store.pref)) store.pref.examDate=EX.examDate;
 function save(){try{window.PM_ENG_IO.set(JSON.stringify(store));}catch(e){}}
 const $=s=>document.querySelector(s);
+const $r=s=>ROOT.querySelector(s); // 타이머는 이 공부 화면 안에서만 찾아요 (패스메이트 화면에 같은 id가 남아 있어도 안 섞이게)
 const app=ROOT.querySelector('.s-app'), nav=ROOT.querySelector('.s-nav'), modal=ROOT.querySelector('.s-modal');
 const LIVE=()=>ROOT.isConnected&&window.PM_ENGINE_LIVE===ROOT;
+/* 시험 타이머: 새로 켤 때 예전 타이머를 꼭 끄고, 다른 시험·닫힌 화면의 타이머는 스스로 꺼져요
+   (예전엔 쪽 넘기기·답안지 이동 때 타이머가 겹겹이 남아 끝난 시험의 00:00과 지금 시간이 번갈아 보였음) */
+function startTick(c,fn,ms){clearInterval(tick);const id=setInterval(()=>{if(!LIVE()||store.cur!==c||tick!==id){clearInterval(id);return;}fn();},ms);return id;}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* ---------- 용어 사전 (HAE): 문제·해설 속 용어를 누르면 뜻이 떠요 ---------- */
 const GT=[]; G.forEach((g,i)=>[g.w,...(g.k||[])].forEach(t=>{t=String(t||'').trim(); if(t.length>=2) GT.push([esc(t),i]);}));
@@ -202,7 +206,7 @@ function render(){
   if(tab==='quiz') tab='home';
   if(window.PM_GATE&&window.PM_GATE(tab==='home'&&view&&view.type==='flash'?'flash':tab,topbar(''))){ nav.hidden=false; ROOT.classList.remove('ppon','cbton'); return; } // 패스메이트 잠금(게스트·벼락치기 코드) — 잠금 화면에서도 아래 메뉴는 보이게
   if(view&&view.type==='result') return renderResult(view.res);
-  if(tab==='home'&&view){const V={plan7:renderPlan7,saved:renderSaved,search:renderSearch,today:renderToday,flash:renderFlash,custom:renderCustom,gloss:renderGloss,p20:renderP20}[view.type]; if(V) return V();}
+  if(tab==='home'&&view){const V={plan7:renderPlan7,saved:renderSaved,search:renderSearch,today:renderToday,flash:renderFlash,custom:renderCustom,gloss:renderGloss,p20:renderP20,xl:renderXL}[view.type]; if(V) return V();}
   if(tab==='home') return renderHome();
   if(tab==='notes') return renderNotes();
   if(tab==='sum') return renderSum();
@@ -544,8 +548,8 @@ function renderQuizScroll(){
   $('#qExit').onclick=()=>{pauseCur();modal.innerHTML='';tab='home';render();};
   {const b=$('#qToCbt'); if(b) b.onclick=()=>switchStyle(true,c.idx||0);}
   if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){c.idx=+e.target.id.slice(2);}});},{rootMargin:'-40% 0px -55% 0px'});app.querySelectorAll('.qs').forEach(s=>io.observe(s));}
-  if(c.limit){tick=setInterval(()=>{const r=remaining(c);const t=$('#timer');if(t){t.textContent=fmt(r);t.classList.toggle('low',r<300);}if(r<=0){clearInterval(tick);modal.innerHTML='';finish();}},1000);}
-  else {tick=setInterval(()=>{const t=$('#timerUp');if(t)t.textContent=fmt(elapsed(c));},1000);}
+  if(c.limit){tick=startTick(c,()=>{const r=remaining(c);const t=$r('#timer');if(t){t.textContent=fmt(r);t.classList.toggle('low',r<300);}if(r<=0){clearInterval(tick);modal.innerHTML='';finish();}},1000);}
+  else {tick=startTick(c,()=>{const t=$r('#timerUp');if(t)t.textContent=fmt(elapsed(c));},1000);}
 }
 
 function renderQuiz(){
@@ -582,8 +586,8 @@ function renderQuiz(){
   $('#qSheet').onclick=showSheet; bindViewToggle();
   $('#qExit').onclick=()=>{pauseCur();modal.innerHTML='';tab='home';render();};
   {const b=$('#qToCbt'); if(b) b.onclick=()=>switchStyle(true,c.idx||0);}
-  if(c.limit){tick=setInterval(()=>{const r=remaining(c);const t=$('#timer');if(t){t.textContent=fmt(r);t.classList.toggle('low',r<300);}if(r<=0){clearInterval(tick);modal.innerHTML='';finish();}},1000);}
-  else {tick=setInterval(()=>{const t=$('#timerUp');if(t)t.textContent=fmt(elapsed(c));},1000);}
+  if(c.limit){tick=startTick(c,()=>{const r=remaining(c);const t=$r('#timer');if(t){t.textContent=fmt(r);t.classList.toggle('low',r<300);}if(r<=0){clearInterval(tick);modal.innerHTML='';finish();}},1000);}
+  else {tick=startTick(c,()=>{const t=$r('#timerUp');if(t)t.textContent=fmt(elapsed(c));},1000);}
 }
 /* ---------- CBT 실전 화면 ---------- */
 function cbtPages(c){const pp=c.pp||2;return Math.ceil(c.ids.length/pp);}
@@ -608,6 +612,7 @@ function bindTent(list,fn){list.forEach(b=>{let t=null,sx=0,sy=0,st=0,moved=fals
   b.addEventListener('touchcancel',end,{passive:true});
   b.addEventListener('selectstart',e=>e.preventDefault());});}
 function penBtn(c,cls){return `<button class="penbtn ${cls||''} ${c.pen?'on':''}" id="penBtn" aria-pressed="${!!c.pen}" title="가답안 펜: 켜면 누르는 번호가 파란 가답안으로 칠해져요">✏️ 가답안${c.pen?' 켜짐':''}</button>`;}
+let PPDBL={k:null,t:0}; // 시험지 화면 더블 클릭 확인용 (화면을 다시 그려도 유지)
 function renderPaper(){
   const c=store.cur; if(c.paused) resumeCur();
   const PS=10, np=Math.ceil(c.ids.length/PS); if(c.page==null||c.page>=np) c.page=0;
@@ -624,7 +629,7 @@ function renderPaper(){
     const head=subjFirst[q.s]===i?`<div class="pp-subj">${q.s}과목 : ${esc(SUBJ[q.s])}</div>`:'';
     const stem=q.full&&q.img?`<div class="pp-qt"><span>${i+1}.</span></div>${imgsHTML(q,'pp-img')}`:`<div class="pp-qt"><span>${i+1}.</span><span>${esc(q.q)}</span></div>${imgsHTML(q,'pp-img')}`;
     return `${head}<section class="pp-q" id="pq${i}">${stem}<ol>${q.o.map((o,j)=>`<li><button data-pq="${i}" data-n="${j+1}" class="${p===j+1?'on':''}${tentHas(c,id,j+1)?' tn':''}"><span class="m">${MK[j]}</span><span>${esc(o)}</span></button></li>`).join('')}</ol></section>`;}).join('')}</main>
-  <aside class="pp-sheet"><h2>답 안 지</h2><p class="pp-tip"><i></i>누르기 1번 정답 · 2번 가답안 · 3번 지움<br>우클릭 · 길게 누르기 · ✏️ 버튼도 가답안</p><div class="pp-omr">${c.ids.map((id,i)=>`${i&&i%5===0?'<hr>':''}<div class="pr ${Math.floor(i/PS)===c.page?'cur':''}"><b data-pgo="${i}">${String(i+1).padStart(2,'0')}.</b>${QM[id].o.map((_,k)=>k+1).map(n=>`<button data-pom="${i}" data-n="${n}" class="${c.picks[id]===n?'on':''}${tentHas(c,id,n)?' tn':''}" aria-label="${i+1}번 ${n}">${MK[n-1]}</button>`).join('')}</div>`).join('')}</div></aside></div>
+  <aside class="pp-sheet"><h2>답 안 지</h2><p class="pp-tip"><i></i>누르기 1번 정답 · 2번 가답안 · 3번 지움<br>우클릭 · 길게 누르기 · ✏️ 버튼도 가답안<br>더블 클릭: 가답안 → 정답 · 정답 → 지움</p><div class="pp-omr">${c.ids.map((id,i)=>`${i&&i%5===0?'<hr>':''}<div class="pr ${Math.floor(i/PS)===c.page?'cur':''}"><b data-pgo="${i}">${String(i+1).padStart(2,'0')}.</b>${QM[id].o.map((_,k)=>k+1).map(n=>`<button data-pom="${i}" data-n="${n}" class="${c.picks[id]===n?'on':''}${tentHas(c,id,n)?' tn':''}" aria-label="${i+1}번 ${n}">${MK[n-1]}</button>`).join('')}</div>`).join('')}</div></aside></div>
   <footer class="pp-f"><button id="ppPrev" ${c.page===0?'disabled':''}>◀ 이전</button><span class="pp-pg">- ${c.page+1} -</span><button id="ppNext" ${c.page>=np-1?'disabled':''}>다음 ▶</button>
   <span class="pp-left">남은문항수 : <b id="ppLeft">${left}</b></span><button class="pp-omrbtn" id="ppOmr">답안지</button><button class="pp-sub" id="ppSub">채점하기</button></footer></div>`;
   app.innerHTML=h; modal.innerHTML='';
@@ -633,8 +638,15 @@ function renderPaper(){
   const mark=(i,n,keep)=>{const id=c.ids[i];c.qsId=id;tickQ(c,id);c.picks[id]=c.picks[id]===n&&!keep?undefined:n;if(c.picks[id]===undefined)delete c.picks[id];else if(c.tent&&c.tent[id])delete c.tent[id];save();paint(i,id);};
   const tent=(i,n)=>{const id=c.ids[i];c.qsId=id;tentToggle(c,id,n);save();paint(i,id);};
   bindTent(app.querySelectorAll('[data-pq],[data-pom]'),b=>tent(+(b.dataset.pq??b.dataset.pom),+b.dataset.n));
-  app.querySelectorAll('[data-pq]').forEach(b=>b.onclick=()=>{if(b._skip){b._skip=false;return;}if(c.pen)return tent(+b.dataset.pq,+b.dataset.n);cyc(+b.dataset.pq,+b.dataset.n);});
-  app.querySelectorAll('[data-pom]').forEach(b=>b.onclick=()=>{if(b._skip){b._skip=false;return;}const i=+b.dataset.pom;if(c.pen)tent(i,+b.dataset.n);else cyc(i,+b.dataset.n);if(Math.floor(i/PS)!==c.page)go(i);});
+  app.querySelectorAll('[data-pq]').forEach(b=>b.onclick=()=>{if(b._skip){b._skip=false;return;}const i=+b.dataset.pq,n=+b.dataset.n;if(dbl(i,n))return;if(c.pen)return tent(i,n);cyc(i,n);});
+  app.querySelectorAll('[data-pom]').forEach(b=>b.onclick=()=>{if(b._skip){b._skip=false;return;}const i=+b.dataset.pom,n=+b.dataset.n;if(!dbl(i,n)){if(c.pen)tent(i,n);else cyc(i,n);}if(Math.floor(i/PS)!==c.page)go(i);});
+  /* 더블 클릭(두 번 빠르게 누르기): 가답안(파랑)·빈 번호 → 정답(검정), 정답(검정) → 지우기(투명) — 가답안 펜이 켜져 있어도 같아요 */
+  function dbl(i,n){const id=c.ids[i],key=id+'|'+n,now=Date.now();
+    if(PPDBL.k===key&&now-PPDBL.t<420){const pre=PPDBL;PPDBL={k:null,t:0};const tn=pre.tent.filter(x=>x!==n);c.tent=c.tent||{};c._ts&&delete c._ts[id];
+      if(pre.pick===n){delete c.picks[id];if(tn.length)c.tent[id]=tn;else delete c.tent[id];}
+      else{c.qsId=id;tickQ(c,id);c.picks[id]=n;delete c.tent[id];}
+      save();paint(i,id);return true;}
+    PPDBL={k:key,t:now,pick:c.picks[id],tent:(c.tent&&c.tent[id]||[]).slice()};return false;}
   /* 같은 번호 누르기: 1번 = 정답(검정) → 2번 = 가답안(파랑) → 3번 = 지우기 */
   function cyc(i,n){const id=c.ids[i];c._ts=c._ts||{};
     if(c.picks[id]===n){const k=(c._ts[id]||[]).filter(x=>x!==n);delete c._ts[id];if(k.length){c.tent=c.tent||{};c.tent[id]=k;}tent(i,n);}
@@ -650,7 +662,7 @@ function renderPaper(){
   $('#ppToOne').onclick=()=>switchStyle(false,c.page*PS);
   $('#ppSub').onclick=()=>submitFlow(i=>go(i),()=>{ROOT.classList.remove('cbton','ppon');finish();});
   const cur=app.querySelector('.pp-omr .pr.cur'); if(cur){const box=app.querySelector('.pp-omr');box.scrollTop=cur.offsetTop-box.offsetTop-40;}
-  tick=setInterval(()=>{const e=$('#ppEl');if(e)e.textContent=el();if(c.limit){const r=remaining(c);const t=$('#timer');if(t)t.textContent=fmt(r);if(r<=0){clearInterval(tick);document.querySelectorAll('.sheetbg').forEach(x=>x.remove());ROOT.classList.remove('cbton','ppon');finish();}}},1000);
+  tick=startTick(c,()=>{const e=$r('#ppEl');if(e)e.textContent=el();if(c.limit){const r=remaining(c);const t=$r('#timer');if(t)t.textContent=fmt(r);if(r<=0){clearInterval(tick);document.querySelectorAll('.sheetbg').forEach(x=>x.remove());ROOT.classList.remove('cbton','ppon');finish();}}},1000);
 }
 function renderCBT(){
   const c=store.cur; if(c.paused) resumeCur();
@@ -690,7 +702,7 @@ function renderCBT(){
     bg.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{bg.remove();cbtGo(c,+b.dataset.i);});};
   $('#cSubmit').onclick=()=>{const l=c.ids.filter(id=>!c.picks[id]).length;
     confirmBox(l?`안 푼 문제가 ${l}개 있습니다. 답안을 제출하시겠습니까?`:'답안을 제출하시겠습니까?',()=>confirmBox('제출하면 답안을 수정할 수 없습니다. 정말 제출할까요?',()=>{ROOT.classList.remove('cbton');finish();}));};
-  if(c.limit){tick=setInterval(()=>{const r=remaining(c);const t=$('#timer');if(t){t.textContent=fmt(r);$('#cClock').classList.toggle('low',r<300);}const mc=$('#mClock');if(mc){mc.textContent=fmt(r);mc.classList.toggle('low',r<300);}if(r<=0){clearInterval(tick);modal.innerHTML='';document.querySelectorAll('.sheetbg').forEach(x=>x.remove());ROOT.classList.remove('cbton');finish();}},1000);}
+  if(c.limit){tick=startTick(c,()=>{const r=remaining(c);const t=$r('#timer');if(t){t.textContent=fmt(r);$r('#cClock').classList.toggle('low',r<300);}const mc=$r('#mClock');if(mc){mc.textContent=fmt(r);mc.classList.toggle('low',r<300);}if(r<=0){clearInterval(tick);modal.innerHTML='';document.querySelectorAll('.sheetbg').forEach(x=>x.remove());ROOT.classList.remove('cbton');finish();}},1000);}
 }
 function cbtCalc(){
   let ex='';const bg=document.createElement('div');bg.className='sheetbg';bg.style.alignItems='center';
@@ -1541,8 +1553,14 @@ function p20ResultBanner(res){
 function menuGrid(){
   const M=[['subj','과목별 풀이','drillSec'],['rand','랜덤 모의고사','randSec'],['custom','맞춤학습','v:custom'],['today','오늘의 문제','v:today'],['flash','플래시 카드','v:flash'],
            ['notes','오답노트','t:notes'],['saved','저장한 문제','v:saved'],['search','문제 검색','v:search'],['score','시험 성적','t:rec'],['chart','학습 분석','v:analysis']];
-  return `<div class="mgrid">${M.map(([k,l,go])=>`<button data-go="${go}">${ico(k)}<span>${l}</span></button>`).join('')}</div>${G.length?`<button type="button" class="calcgo glgo" data-go="v:gloss"><b>용어 사전</b><span>모르는 말 ${G.length}개 풀이 · 문제·해설 속 밑줄 친 말을 누르면 바로 뜻</span><i aria-hidden="true">→</i></button>`:''}${EX.calc?`<a class="calcgo" href="${EX.calc.url}"><b>계산 특훈</b><span>${esc(EX.calc.d)}</span><i aria-hidden="true">→</i></a>`:''}`;
+  return `<div class="mgrid">${M.map(([k,l,go])=>`<button data-go="${go}">${ico(k)}<span>${l}</span></button>`).join('')}</div>${XLON()?`<button type="button" class="calcgo xlgo" data-go="v:xl"><b>엑셀 실습</b><span>수식을 직접 써 보는 실습 ${XLTASKS().length}개 · 함수·$참조·조건부 서식·고급 필터${EX.key==='c1'?'·배열 수식·재무 함수':''}</span><i aria-hidden="true">→</i></button>`:''}${G.length?`<button type="button" class="calcgo glgo" data-go="v:gloss"><b>용어 사전</b><span>모르는 말 ${G.length}개 풀이 · 문제·해설 속 밑줄 친 말을 누르면 바로 뜻</span><i aria-hidden="true">→</i></button>`:''}${EX.calc?`<a class="calcgo" href="${EX.calc.url}"><b>계산 특훈</b><span>${esc(EX.calc.d)}</span><i aria-hidden="true">→</i></a>`:''}`;
 }
+/* 엑셀 실습 (HAE) — 실습 자료(window.XLPRAC)와 화면(js/xlprac.js)이 있는 자격증에서만 보여요 */
+function XLTASKS(){const lv=EX.key==='c1'?1:2;return (window.XLPRAC||[]).filter(t=>!t.lv||t.lv===lv);} // 1급 심화(lv:1)는 컴활 1급에서만
+function XLON(){return !!(window.PM_XL&&window.XLCALC&&Array.isArray(window.XLPRAC)&&window.XLPRAC.length&&EX.xl===true);}
+function renderXL(){ if(!XLON()){view=null;return renderHome();}
+  app.innerHTML=subTop('엑셀 실습')+'<div class="sec" id="xlRoot"></div>'; bindBack();
+  if(!store.xl) store.xl={}; window.PM_XL.mount($('#xlRoot'),{tasks:XLTASKS(),prog:store.xl,save}); }
 function bindMenu(){
   app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const g=b.dataset.go;
     if(g.startsWith('v:')) return openView(g.slice(2));
