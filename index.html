@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="author" content="HAE">
 <title>패스메이트</title>
+<!-- 웹앱(홈 화면에 추가) 설정 — HAE -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#F6F5F2">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="패스메이트">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preload" href="fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/engine.css">
@@ -41,7 +50,15 @@
 <script src="js/firebase-config.js"></script>
 <script src="js/store.js"></script>
 <script src="js/charts.js"></script>
+<script src="js/excel.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/app.js"></script>
+<script>
+/* 웹앱: 서비스 워커 등록(인터넷이 끊겨도 열리게) + 설치 버튼용 신호 저장 — 안 되는 곳(파일로 열기 등)에서는 조용히 넘어가요 */
+window.PM_PWA = { prompt: null, installed: matchMedia("(display-mode: standalone)").matches || navigator.standalone === true };
+addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.PM_PWA.prompt = e; if (window.PM_PWA.onready) window.PM_PWA.onready(); });
+addEventListener("appinstalled", function () { window.PM_PWA.installed = true; window.PM_PWA.prompt = null; if (window.PM_PWA.onready) window.PM_PWA.onready(); });
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) { addEventListener("load", function () { try { navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) { /* 무시 */ } }); }
+</script>
 </body>
 </html>
