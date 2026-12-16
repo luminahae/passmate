@@ -660,7 +660,8 @@
 .pm-study .pm-lock p{margin:0;color:#666;font-size:14px}
 .pm-study .pm-lock form{display:flex;flex-direction:column;gap:8px;text-align:left;margin-top:8px}
 .pm-study .pm-lock label{font-size:13px;font-weight:700;color:#555}
-.pm-study .pm-lock input{padding:12px;border:1px solid #d6d3cc;border-radius:10px;font:inherit;font-size:16px}
+.pm-study .pm-lock input{padding:12px;border:1px solid #d6d3cc;border-radius:10px;font:inherit;font-size:16px;background:#fff;color:#222;color-scheme:light}
+.pm-study .pm-lock{color:#222;color-scheme:light}
 .pm-study .pm-lock-err{color:#c0392b !important;font-weight:700}
 .pm-study .pm-lock-btn{padding:12px;border:0;border-radius:10px;background:#23262b;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .pm-study .pm-lock-sub{padding:10px;border:1px solid #d6d3cc;border-radius:10px;background:#fff;font:inherit;cursor:pointer}
@@ -922,3 +923,53 @@
 .pm-study .xp-key td{border:1px solid #888;padding:6px 0;width:10%}.pm-study .xp-key td small{display:block;font-size:10.5px;color:#666}.pm-study .xp-key td b{font-size:17px}
 .pm-study .xp-e{font-size:11.5px;line-height:1.55;margin-bottom:10px;word-break:keep-all;overflow-wrap:anywhere}.pm-study .xp-e p{margin:2px 0 0;white-space:pre-wrap}
 .pm-study .p7seg{margin:0 0 12px}
+/* ---------- 엑셀 실습 (HAE) ---------- */
+.pm-study .xlgo{background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+.pm-study .xl-intro{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.pm-study .xl-intro b{font-size:17px}.pm-study .xl-intro span{font-size:14px;color:var(--ink2)}.pm-study .xl-intro small{color:var(--ink3);font-size:12.5px}
+.pm-study .xl-bar{height:8px;border-radius:99px;background:var(--accent-soft);overflow:hidden}.pm-study .xl-bar i{display:block;height:100%;background:var(--ok);border-radius:99px}
+.pm-study .xl-cat{font-size:15px;margin:18px 0 8px;color:var(--ink2)}
+.pm-study .xl-list{display:grid;grid-template-columns:1fr;gap:8px}
+@media (min-width:620px){.pm-study .xl-list{grid-template-columns:1fr 1fr}}
+.pm-study .xl-item{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;min-height:78px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.pm-study .xl-item b{font-size:14.5px;line-height:1.4}.pm-study .xl-item span{font-size:12.5px;color:var(--ink3)}
+.pm-study .xl-item.ok{border-color:var(--ok);background:var(--ok-soft)}.pm-study .xl-item.ok span{color:var(--ok)}
+.pm-study .xl-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.pm-study .xl-cat-s{font-size:12.5px;color:var(--ink3)}
+.pm-study .xl-title{font-size:18px;line-height:1.4}
+.pm-study .xl-lead{margin:6px 0 10px;font-size:14px;color:var(--ink2)}
+.pm-study .xl-steps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.pm-study .xl-steps button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--paper);font-weight:700;font-size:13.5px}
+.pm-study .xl-steps button.ok{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.pm-study .xl-steps button.on{outline:2px solid var(--accent);outline-offset:1px}
+.pm-study .xl-q{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.pm-study .xl-k{font-size:12.5px;font-weight:700;color:var(--ink3)}
+.pm-study .xl-qt{margin:0;font-size:15.5px;font-weight:600;line-height:1.5}
+.pm-study .xl-where{font-size:13px;color:var(--ink2)}
+.pm-study .xl-code,.pm-study .xl-fb code,.pm-study .xl-info code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;background:var(--accent-soft);border-radius:6px;padding:2px 6px;word-break:break-all}
+.pm-study .xl-code{display:block;padding:10px 12px;font-size:14.5px}
+.pm-study .xl-in{display:grid;grid-template-columns:1fr auto;gap:8px}
+.pm-study .xl-in input{min-width:0;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);font:inherit;font-size:16px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.pm-study .xl-in .btn{padding:12px 18px}
+.pm-study .xl-in .btn.ghost{grid-column:auto}
+.pm-study .xl-tools{display:flex;gap:6px;justify-content:flex-end}
+.pm-study .xl-fb{display:flex;flex-direction:column;gap:6px;font-size:14px;padding:10px 12px;border-radius:10px;background:var(--accent-soft)}
+.pm-study .xl-fb .ok{color:var(--ok)}.pm-study .xl-fb .ng{color:var(--bad)}
+.pm-study .xl-ex{color:var(--ink2)}.pm-study .xl-hint{color:var(--warn);font-size:13px}.pm-study .xl-bad{font-size:13px;color:var(--ink2)}
+.pm-study .xl-gridwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;background:var(--paper);max-width:100%}
+.pm-study .xl-grid{border-collapse:collapse;font-size:13px;min-width:100%}
+.pm-study .xl-grid th{position:sticky;top:0;background:var(--accent-soft);color:var(--ink3);font-weight:600;font-size:11.5px;padding:3px 6px;border:1px solid var(--line);min-width:26px}
+.pm-study .xl-grid tbody th{position:sticky;left:0;z-index:1}
+.pm-study .xl-grid td{border:1px solid var(--line);padding:4px 7px;min-width:64px;height:30px;white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.pm-study .xl-grid td.num{text-align:right;font-variant-numeric:tabular-nums}
+.pm-study .xl-grid td.fx{color:var(--ink)}
+.pm-study .xl-grid td.tg{outline:2px dashed var(--accent);outline-offset:-3px}
+.pm-study .xl-grid td.ok{background:var(--ok-soft)}.pm-study .xl-grid td.ng{background:var(--bad-soft)}
+.pm-study .xl-grid td.hl{background:var(--mark);color:var(--mark-ink)}
+.pm-study .xl-grid td.in{padding:0}
+.pm-study .xl-grid td.in input{width:100%;min-width:96px;height:30px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:16px;padding:2px 6px}
+.pm-study .xl-grid.sm td{cursor:default}
+.pm-study .xl-info{font-size:13.5px;color:var(--ink2);margin:8px 2px 0}
+.pm-study .xl-af{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.pm-study .xl-nav{display:flex;justify-content:space-between;gap:8px;margin-top:14px}
+.pm-study .xl-nav .btn{flex:1}
